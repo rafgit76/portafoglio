@@ -16,6 +16,8 @@ $assetTypeOptions = [
     'AZIONE' => 'Azioni',
     'PAC' => 'Fondi PAC',
 ];
+$quickFilterLabels = ['ETF' => 'ETF', 'AZIONE' => 'Azioni', 'BTP' => 'BTP', 'PAC' => 'PAC'];
+$typeSummary = andamento_latest_type_summary($orderedRows, $columns);
 $requestedAssetType = $_GET['asset_type'] ?? 'all';
 $selectedAssetType = is_string($requestedAssetType) && isset($assetTypeOptions[$requestedAssetType])
     ? $requestedAssetType : 'all';
@@ -224,6 +226,28 @@ include __DIR__ . '/partials/header.php';
         </div>
         <div class="andamento-hero-actions"><span class="muted-small">Snapshot: <?= count($orderedRows) ?> | Titoli: <?= count($columns) ?> | Colonne dati: <?= count($columns) * 3 ?></span>
             <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php?view=quantity">Storico quantit&agrave;</a></div>
+    </div>
+    <div class="andamento-quick-filters">
+        <p class="tiny-note">
+            <?php if ($typeSummary['snapshot_date'] === null): ?>
+                Nessuno snapshot disponibile per il riepilogo.
+            <?php else: ?>
+                Titoli e valore di mercato dell&#39;ultimo snapshot:
+                <time datetime="<?= e($typeSummary['snapshot_date']) ?>"><?= e((new DateTimeImmutable($typeSummary['snapshot_date']))->format('d/m/Y')) ?></time><?= $typeSummary['types'] === [] ? ' (nessuna posizione)' : '' ?>.
+            <?php endif; ?>
+        </p>
+        <nav class="andamento-filter-tiles" aria-label="Filtri rapidi per strumento">
+            <?php foreach ($quickFilterLabels as $type => $label):
+                $summary = $typeSummary['types'][$type] ?? ['count' => 0, 'market_value' => 0.0];
+                $count = $summary['count'];
+                ?>
+                <a class="andamento-filter-tile" href="<?= e(app_base_path()) ?>/andamento.php?asset_type=<?= e(rawurlencode($type)) ?>"<?= $selectedAssetType === $type ? ' aria-current="true"' : '' ?>>
+                    <span class="andamento-filter-tile-label"><?= e($label) ?></span>
+                    <span class="andamento-filter-tile-count"><?= number_format($count, 0, ',', '.') ?> <?= $count === 1 ? 'titolo' : 'titoli' ?></span>
+                    <strong class="andamento-filter-tile-value"><?= $typeSummary['types'] !== [] ? e($formatMoney($summary['market_value'])) : 'N/D' ?></strong>
+                </a>
+            <?php endforeach; ?>
+        </nav>
     </div>
 </section>
 

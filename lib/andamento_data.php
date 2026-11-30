@@ -39,3 +39,21 @@ function andamento_load_data(PDO $pdo, bool $allAssetTypes): array
     }
     return ['columns' => $columns, 'rows' => array_values($rows)];
 }
+
+function andamento_latest_type_summary(array $rows, array $columns): array
+{
+    $latest = $rows === [] ? null : $rows[array_key_last($rows)];
+    $types = [];
+    foreach ($columns as $column) {
+        $value = $latest['values'][(int) $column['id']] ?? null;
+        if ($value === null) {
+            continue;
+        }
+        $type = (string) $column['asset_type'];
+        $types[$type] ??= ['count' => 0, 'market_value' => 0.0];
+        $types[$type]['count']++;
+        $types[$type]['market_value'] += $value['market_value'];
+    }
+
+    return ['snapshot_date' => $latest['snapshot_date'] ?? null, 'types' => $types];
+}

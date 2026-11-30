@@ -37,10 +37,25 @@ const server = http.createServer((req, res) => {
             assert(mainBounds.x >= 10, `margine laterale leggibile a ${width}px`);
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nessuno scorrimento orizzontale della pagina');
             assert.equal(await page.locator('.andamento-extremes-table tbody tr').count(), 5);
+            const quickFilters = page.getByRole('navigation', { name: 'Filtri rapidi per strumento' });
+            const filters = quickFilters.getByRole('link');
+            assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'all');
+            assert.equal(await quickFilters.locator('[aria-current]').count(), 0);
+            assert.equal(await page.locator('.andamento-quick-filters time').getAttribute('datetime'), '2026-11-17');
+            assert.deepEqual((await filters.allTextContents()).map((s) => s.replace(/\s+/g, ' ').trim()), [
+                'ETF 1 titolo EUR 350,00', 'Azioni 1 titolo EUR 125,00', 'BTP 3 titoli EUR 1.700,00', 'PAC 0 titoli EUR 0,00',
+            ]);
+            if (process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR) {
+                fs.mkdirSync(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, { recursive: true });
+                await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `selettori-${width}.png`) });
+            }
             await Promise.all([
                 page.waitForURL('**/andamento.php?asset_type=ETF'),
-                page.locator('#andamentoAssetType').selectOption('ETF'),
+                quickFilters.getByRole('link', { name: /^ETF/ }).click(),
             ]);
+            assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'ETF');
+            assert.equal(await quickFilters.getByRole('link', { name: /^ETF/ }).getAttribute('aria-current'), 'true');
+            assert.equal(await quickFilters.getByRole('link', { name: /^BTP/ }).locator('strong').textContent(), 'EUR 1.700,00');
             assert.equal(await page.locator('.andamento-extremes-table tbody tr').count(), 1);
             assert((await page.locator('.andamento-extremes-table tbody').textContent()).includes('ETF test'));
             assert.equal(await page.locator('#andamentoTable thead tr:first-child th').count(), 2);
@@ -53,13 +68,15 @@ const server = http.createServer((req, res) => {
             }
             await Promise.all([
                 page.waitForURL('**/andamento.php?asset_type=PAC'),
-                page.locator('#andamentoAssetType').selectOption('PAC'),
+                quickFilters.getByRole('link', { name: /^PAC/ }).click(),
             ]);
+            assert.equal(await quickFilters.getByRole('link', { name: /^PAC/ }).getAttribute('aria-current'), 'true');
             assert(await page.getByText('Nessun titolo della categoria selezionata negli snapshot disponibili.').isVisible());
             await Promise.all([
                 page.waitForURL('**/andamento.php?asset_type=BTP'),
                 page.locator('#andamentoAssetType').selectOption('BTP'),
             ]);
+            assert.equal(await quickFilters.getByRole('link', { name: /^BTP/ }).getAttribute('aria-current'), 'true');
             const bonds = page.locator('#andamentoTable .andamento-heading-bond');
             assert.equal(await bonds.count(), 3);
             assert.deepEqual(await bonds.allTextContents(), ['BTP test', 'BTP-13GN27 VALORE SU', 'BTP-13GN27 VALSU CUM']);
@@ -80,6 +97,15 @@ const server = http.createServer((req, res) => {
             }
             await page.emulateMedia({ media: 'print' });
             assert.equal(await page.locator('#andamentoTable .sticky-col').first().evaluate((element) => getComputedStyle(element).position), 'static', 'colonna data non bloccata in stampa');
+            assert(!(await quickFilters.isVisible()), 'selettori esclusi dalla stampa');
+            await page.emulateMedia({ media: 'screen' });
+            await Promise.all([
+                page.waitForURL('**/andamento.php?asset_type=AZIONE'),
+                quickFilters.getByRole('link', { name: /^Azioni/ }).click(),
+            ]);
+            assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'AZIONE');
+            await page.goto(base + '/andamento.php');
+            assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'all');
             await page.close();
         }
         const fallback = await browser.newPage({ javaScriptEnabled: false });
@@ -90,8 +116,13 @@ const server = http.createServer((req, res) => {
             fallback.getByRole('button', { name: 'Applica' }).click(),
         ]);
         assert((await fallback.locator('.andamento-extremes-table tbody').textContent()).includes('BTP test'));
+        await Promise.all([
+            fallback.waitForURL('**/andamento.php?asset_type=ETF'),
+            fallback.getByRole('navigation', { name: 'Filtri rapidi per strumento' }).getByRole('link', { name: /^ETF/ }).click(),
+        ]);
+        assert.equal(await fallback.locator('#andamentoAssetType').inputValue(), 'ETF');
         await fallback.close();
-        console.log('OK: larghezza adattiva, filtro desktop/mobile, data fissa e uso senza JavaScript.');
+        console.log('OK: selettori con riepilogo, menu a tendina, Tutti iniziale, layout desktop/mobile, data fissa e uso senza JavaScript.');
     } finally {
         await browser.close();
         await new Promise((resolve) => server.close(resolve));

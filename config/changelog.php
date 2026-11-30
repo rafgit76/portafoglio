@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.11.1',
+        'date' => '2026-11-30',
+        'title' => 'Filtri rapidi in Andamento',
+        'changes' => [
+            'Pulsanti per ETF, Azioni, BTP e PAC, con numero di titoli e valore di mercato dell\'ultimo snapshot.',
+            'Il menu Strumenti resta disponibile e la vista iniziale resta Tutti. Nessuna migrazione SQL.',
+        ],
+    ],
+    [
         'version' => '2.11.0',
         'date' => '2026-11-28',
         'title' => 'Patrimonio Netto Economico v2.0',
