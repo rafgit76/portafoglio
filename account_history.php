@@ -124,7 +124,7 @@ include __DIR__ . '/partials/header.php';
             <p>Patrimonio netto economico, liquidita e saldi. Solo il PNE verificato o ricostruito entra nei confronti.</p>
         </div>
         <div class="actions-inline">
-            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account.php">Torna al conto</a>
+            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account.php">Dettaglio conto</a>
             <a class="btn" href="<?= e(app_base_path()) ?>/upload.php#patrimony-import">Importa patrimonio</a>
         </div>
     </div>

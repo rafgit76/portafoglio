@@ -58,13 +58,15 @@ const server = http.createServer((req, res) => {
             await page.locator('#pne-history-status').selectOption('DA VERIFICARE');
             await page.getByRole('button', { name: 'Applica' }).click();
             assert.equal(await page.locator('.account-history-table tbody tr').count(), 1);
-            await page.goto(`${url}/account.php`);
+            await page.getByRole('link', { name: 'Dettaglio conto', exact: true }).click();
             assert(await page.getByRole('heading', { name: 'Capacita operativa' }).isVisible());
             assert.equal(await page.locator('canvas[id^="pne-account-"]').count(), 4);
             await page.waitForFunction(() => window.Chart?.getChart('pne-lombard-collateral'));
             assert.match(await page.locator('#credit-lombard-monitor').textContent(), /14\.250,30/);
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Conto deborda a ${width}px`);
             if (width === 1600) await page.screenshot({ path: path.join(output, 'conto.png'), fullPage: true });
+            await page.getByRole('link', { name: 'Andamento patrimonio', exact: true }).click();
+            assert.equal(await page.locator('.pne-compact-table thead th').count(), 8);
             await page.close();
         }
         assert.deepEqual(errors, []);
