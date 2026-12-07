@@ -8,20 +8,36 @@ $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]
 ?>
 <section class="panel pne-hero" id="pne">
     <div class="panel-head">
-        <div><p class="eyebrow">SITUAZIONE PATRIMONIALE</p><h2>Patrimonio netto economico</h2></div>
+        <h2 class="eyebrow pne-section-title">Situazione patrimoniale</h2>
         <div class="actions-inline"><a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account_history.php">Storico patrimonio</a><a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account.php">Conto</a></div>
     </div>
-    <p class="pne-headline-value"><?= e($pneMoney($economicDetail['pne'])) ?></p>
+    <div class="pne-summary">
+        <article class="pne-summary-card">
+            <header class="pne-summary-heading">
+                <h3>Patrimonio netto economico</h3>
+                <?php if ($pneSnapshot !== null): ?>
+                    <span class="status-pill<?= $economicDetail['reliable'] ? ' status-pill-success' : '' ?>"><?= e($economicDetail['status']) ?></span>
+                <?php endif; ?>
+            </header>
+            <p class="pne-summary-value pne-headline-value"><?= e($pneMoney($economicDetail['pne'])) ?></p>
+            <p class="pne-summary-note">Al netto del fido accordato incluso nel totale Fineco.</p>
+        </article>
+        <article class="pne-summary-card pne-summary-fineco">
+            <header class="pne-summary-heading"><h3>Patrimonio Fineco</h3></header>
+            <p class="pne-summary-value"><?= e($pneMoney($economicDetail['fineco_total_assets'])) ?></p>
+            <p class="pne-summary-note">Totale riportato da Fineco. Pu&ograve; includere il fido accordato.</p>
+        </article>
+    </div>
     <?php if ($pneSnapshot === null): ?>
         <p>Nessuno snapshot patrimoniale. <a href="<?= e(app_base_path()) ?>/upload.php#patrimony-import">Importa il patrimonio Fineco</a> per calcolare il PNE.</p>
     <?php else: ?>
-        <p class="pne-meta"><span class="status-pill<?= $economicDetail['reliable'] ? ' status-pill-success' : '' ?>"><?= e($economicDetail['status']) ?></span> Snapshot del <?= e($pneSnapshot['snapshot_date']) ?><?php if (!empty($pneSnapshot['updated_at'] ?? $pneSnapshot['created_at'])): ?> · Registrato <?= e((string) ($pneSnapshot['updated_at'] ?? $pneSnapshot['created_at'])) ?><?php endif; ?></p>
+        <p class="pne-meta tiny-note">Snapshot del <?= e($pneSnapshot['snapshot_date']) ?><?php if (!empty($pneSnapshot['updated_at'] ?? $pneSnapshot['created_at'])): ?> · Registrato <?= e((string) ($pneSnapshot['updated_at'] ?? $pneSnapshot['created_at'])) ?><?php endif; ?></p>
         <dl class="pne-deltas">
             <?php foreach (['previous' => 'Snapshot precedente', 'week' => 'Ultima settimana', 'month' => 'Ultimi 30 giorni', 'max' => 'Dal massimo'] as $key => $label): $change = $pneChanges[$key]; ?>
                 <div><dt><?= e($label) ?></dt><dd class="<?= ($change['delta'] ?? 0) < 0 ? 'neg' : (($change['delta'] ?? 0) > 0 ? 'pos' : '') ?>" title="<?= e($change['date'] ?? '') ?>"><?= e($change === null ? 'N/D' : sprintf('%s%s%s', $change['delta'] > 0 ? '+' : '', number_format($change['delta'], 2, ',', '.'), $change['pct'] === null ? ' EUR' : ' EUR · ' . number_format($change['pct'], 2, ',', '.') . '%')) ?></dd></div>
             <?php endforeach; ?>
         </dl>
-        <p class="tiny-note">Variazioni di valore, non rendimenti. Per settimana e mese si usa l'ultimo riferimento attendibile alla data o prima.</p>
+        <p class="tiny-note">Variazioni del PNE, non rendimenti. Per settimana e mese si usa l'ultimo riferimento attendibile alla data o prima.</p>
         <?php
         $pneOrdinary = $pneLombard = null;
         foreach ($accountMetrics['imported_dossiers'] as $dossier) {
@@ -39,7 +55,7 @@ $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]
         $pneUsagePercent = $pneUsage !== null && $pneAgreed > 0 ? $pneUsage / $pneAgreed * 100 : null;
         ?>
         <div class="cards pne-cards">
-            <?php foreach (['Portafoglio consolidato' => $economicDetail['portfolio'], 'Dossier ordinario' => $pneOrdinary, 'Dossier Credit Lombard' => $pneLombard, 'Liquidita economica netta' => $economicDetail['net_liquidity'], 'Patrimonio Fineco' => account_tracker_snapshot_decimal($pneSnapshot, 'fineco_total_assets')] as $label => $value): ?>
+            <?php foreach (['Portafoglio consolidato' => $economicDetail['portfolio'], 'Dossier ordinario' => $pneOrdinary, 'Dossier Credit Lombard' => $pneLombard, 'Liquidita economica netta' => $economicDetail['net_liquidity']] as $label => $value): ?>
                 <article class="card"><h3><?= e($label) ?></h3><p class="big<?= $value < 0 ? ' neg' : '' ?>"><?= e($pneMoney($value)) ?></p></article>
             <?php endforeach; ?>
         </div>

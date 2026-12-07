@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.11.2',
+        'date' => '2026-12-07',
+        'title' => 'Patrimonio Fineco in evidenza',
+        'changes' => [
+            'Nuova card blu del Patrimonio Fineco accanto al PNE, con didascalie sul trattamento del fido.',
+            'Su mobile le due card si dispongono una sotto l\'altra. Calcoli e import invariati.',
+        ],
+    ],
+    [
         'version' => '2.11.1',
         'date' => '2026-11-30',
         'title' => 'Filtri rapidi in Andamento',

@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const php = process.env.PHP_BIN || 'php';
 const fixture = (mode) => execFileSync(php, ['-d', 'extension=pdo_sqlite', path.join(__dirname, 'economic_patrimony_ui_fixture.php'), mode]);
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-pne-'));
-const pages = Object.fromEntries(['dashboard', 'dashboard-week', 'history', 'history-detail', 'account'].map(mode => [mode, fixture(mode)]));
+const pages = Object.fromEntries(['dashboard', 'dashboard-week', 'dashboard-pending', 'dashboard-empty', 'history', 'history-detail', 'account'].map(mode => [mode, fixture(mode)]));
 const assets = new Set(['/assets/style.css', '/assets/economic-patrimony.js', '/assets/vendor/chart.umd.min.js']);
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -20,7 +20,8 @@ const server = http.createServer((req, res) => {
     }
     const mode = url.pathname.includes('account_history.php')
         ? url.searchParams.has('view') ? 'history-detail' : 'history'
-        : url.pathname.endsWith('/account.php') ? 'account' : url.searchParams.has('pne_period') ? 'dashboard-week' : 'dashboard';
+        : url.pathname.endsWith('/account.php') ? 'account' : url.searchParams.has('pne_period') ? 'dashboard-week'
+            : url.pathname === '/pending' ? 'dashboard-pending' : url.pathname === '/empty' ? 'dashboard-empty' : 'dashboard';
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(pages[mode]);
 });
@@ -39,6 +40,22 @@ const server = http.createServer((req, res) => {
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(url);
             assert.equal(await page.locator('.pne-headline-value').textContent(), 'EUR 154.570,35');
+            const fineco = page.locator('.pne-summary-fineco');
+            assert.equal(await fineco.locator('.pne-summary-value').textContent(), 'EUR 164.070,35');
+            assert.match(await fineco.locator('.pne-summary-note').textContent(), /includere il fido accordato/);
+            assert.match(await page.locator('.pne-summary-card').first().locator('.pne-summary-note').textContent(), /Al netto del fido accordato/);
+            assert.equal(await page.locator('.pne-summary .status-pill').count(), 1);
+            assert.equal(await fineco.locator('.status-pill').count(), 0);
+            assert.equal(await page.locator('#pne .pne-cards .card').count(), 4);
+            const [pneBounds, finecoBounds] = await page.locator('.pne-summary-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().toJSON()));
+            if (width > 700) {
+                assert.equal(pneBounds.top, finecoBounds.top, 'card affiancate su desktop');
+                assert(finecoBounds.left >= pneBounds.right);
+            } else {
+                assert.equal(pneBounds.left, finecoBounds.left, 'card impilate su mobile');
+                assert(finecoBounds.top >= pneBounds.bottom);
+            }
+            await page.locator('.pne-summary').screenshot({ path: path.join(output, `card-patrimonio-${width}.png`) });
             await page.waitForFunction(() => window.Chart?.getChart('pne-dashboard-chart'));
             assert.deepEqual(await page.evaluate(() => Chart.getChart('pne-dashboard-chart').data.datasets[0].data), [149700, null, 154586.60, 154570.35]);
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Dashboard deborda a ${width}px`);
@@ -69,6 +86,15 @@ const server = http.createServer((req, res) => {
             assert.equal(await page.locator('.pne-compact-table thead th').count(), 8);
             await page.close();
         }
+        const page = await browser.newPage();
+        await page.goto(url + '/pending');
+        assert.equal(await page.locator('.pne-headline-value').textContent(), 'N/D');
+        assert.equal(await page.locator('.pne-summary .status-pill').textContent(), 'DA VERIFICARE');
+        assert.equal(await page.locator('.pne-summary-fineco .pne-summary-value').textContent(), 'EUR 164.070,35');
+        await page.goto(url + '/empty');
+        assert.deepEqual(await page.locator('.pne-summary-value').allTextContents(), ['N/D', 'N/D']);
+        assert(await page.getByRole('link', { name: 'Importa il patrimonio Fineco' }).isVisible());
+        await page.close();
         assert.deepEqual(errors, []);
         console.log(`OK: dashboard, grafici con lacune, periodi, progetto 2027, archivio e filtro stato, Conto e garanzie. Screenshot: ${output}`);
     } finally {

@@ -15,7 +15,7 @@ final class EconomicFixtureDatabase extends PDO
     }
 }
 
-function economic_fixture_database(): PDO
+function economic_fixture_database(string $mode = ''): PDO
 {
     $pdo = new EconomicFixtureDatabase('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('CREATE TABLE pf_snapshots (id INTEGER PRIMARY KEY, snapshot_date TEXT, total_market_value REAL, total_cost_basis REAL, total_unrealized_pnl REAL)');
@@ -27,7 +27,9 @@ function economic_fixture_database(): PDO
     $pdo->exec('CREATE TABLE pf_patrimonial_dossier_values (id INTEGER PRIMARY KEY, patrimonial_snapshot_id INTEGER, dossier_id INTEGER, amount REAL)');
     $pdo->exec('CREATE TABLE pf_internal_transfers (id, asset_id, source_dossier_id, target_dossier_id, source_snapshot_id, target_snapshot_id, status, execution_date, settlement_date, effective_snapshot_date, operation_code, source_type, source_document_name, gross_accrual, withholding_tax, total_amount)');
     $pdo->exec('CREATE TABLE pf_credit_lombard_rates (valid_from, tan, spread, overdraft_tan, credit_limit, benchmark, notes)');
-    foreach (['pf_credit_lines', 'pf_credit_line_snapshots', 'pf_snapshot_revisions'] as $table) { $pdo->exec("CREATE TABLE $table (id INTEGER)"); }
+    $pdo->exec('CREATE TABLE pf_credit_lines (id INTEGER, agreed_amount REAL, used_amount REAL, status TEXT)');
+    $pdo->exec('CREATE TABLE pf_credit_line_snapshots (id INTEGER, agreed_amount REAL, used_amount REAL, snapshot_date TEXT)');
+    $pdo->exec('CREATE TABLE pf_snapshot_revisions (id INTEGER)');
     $pdo->exec("INSERT INTO pf_assets VALUES (1,'XDWH.MI','','ETF','Salute'),(2,'VWCE.MI','IE00BK5BQT80','ETF','Azionario globale'),(3,'BTP','','BTP','BTP demo')");
     $pdo->exec("INSERT INTO pf_dossiers VALUES (1,'ordinario','Dossier ordinario','ORDINARIO',1,1),(2,'credit_lombard','Dossier Credit Lombard','CREDIT_LOMBARD',2,1)");
     $insertWealth = $pdo->prepare("INSERT INTO pf_patrimonial_snapshots VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,'IMPORT_FINECO','2025-04-18 09:00:00')");
@@ -42,12 +44,15 @@ function economic_fixture_database(): PDO
     ];
     foreach ($fixtures as $values) {
         [$id, $date, , $portfolio] = $values;
-        $insertWealth->execute($values);
+        if ($mode !== 'dashboard-empty') {
+            $insertWealth->execute($values);
+            $pending = $mode === 'dashboard-pending' && $id === 4 ? 200.95 : 0;
+            $insertPayload->execute([$id, json_encode(['details' => ['totale operazioni in corso' => $pending]])]);
+        }
         $insertSnapshot->execute([$id, $date, $portfolio, $portfolio - 5000, 5000]);
         $insertPosition->execute([$id, 1, 1, 80, 4600 + $id, 4400, 200 + $id]);
         $insertPosition->execute([$id, 2, 1, 100, $portfolio - 18850.30 - $id, $portfolio - 18850.30 - $id - 4800, 4800]);
         $insertPosition->execute([$id, 3, 2, 15000, 14250.30, 14250.30, 0]);
-        $insertPayload->execute([$id, '{"details":{"totale operazioni in corso":0}}']);
     }
     return $pdo;
 }
@@ -76,7 +81,7 @@ $source = file_get_contents($root . '/' . $entry);
 $source = str_replace([
     "require_once __DIR__ . '/bootstrap.php';", '$pdo = db();', "include __DIR__ . '/partials/header.php';", "include __DIR__ . '/partials/footer.php';",
     "app_setting('enable_fx', true)", "app_setting('enable_news', false)", "app_setting('account_reconciliation_warn_pct', null)", 'app_base_path()',
-], ['', '$pdo = economic_fixture_database();', '', '', 'false', 'false', 'null', "''"], $source);
+], ['', '$pdo = economic_fixture_database($mode);', '', '', 'false', 'false', 'null', "''"], $source);
 $source = str_replace('__DIR__', var_export($root, true), $source);
 ob_start();
 echo '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/assets/style.css"><body><main class="container layout-dashboard">';
