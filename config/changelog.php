@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.11.3',
+        'date' => '2026-12-11',
+        'title' => 'Fineco Importa senza browser',
+        'changes' => [
+            'API privata per i tre Excel Fineco, con verifica finale, reinvio idempotente e protezione degli snapshot esistenti.',
+            'Comando Windows senza Chrome, con report PNG. L\'import manuale resta disponibile. Serve una migrazione additiva per le ricevute.',
+        ],
+    ],
+    [
         'version' => '2.11.2',
         'date' => '2026-12-07',
         'title' => 'Patrimonio Fineco in evidenza',

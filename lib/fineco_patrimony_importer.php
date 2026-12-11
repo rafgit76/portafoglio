@@ -178,8 +178,11 @@ function fineco_patrimony_effective_values(array $importedValues, array $manualO
 
 function import_fineco_patrimony_spreadsheet(string $path, string $sourceFileName, string $snapshotDate): array
 {
-    $parsed = (new FinecoPatrimonyParser())->parse($path);
-    $pdo = db();
+    return save_fineco_patrimony(db(), (new FinecoPatrimonyParser())->parse($path), $sourceFileName, $snapshotDate);
+}
+
+function save_fineco_patrimony(PDO $pdo, array $parsed, string $sourceFileName, string $snapshotDate, bool $newBatch = false): array
+{
     if (!account_tracker_schema_ready($pdo)) {
         throw new RuntimeException('Il modulo Conto non e inizializzato. Importa prima la migrazione SQL 2.2.0.');
     }
@@ -188,11 +191,19 @@ function import_fineco_patrimony_spreadsheet(string $path, string $sourceFileNam
         throw new RuntimeException('Data dello snapshot patrimoniale non valida.');
     }
 
-    $pdo->beginTransaction();
+    if ($newBatch && !$pdo->inTransaction()) {
+        throw new LogicException('Salvataggio patrimoniale batch senza transazione.');
+    }
+    if (!$newBatch) {
+        $pdo->beginTransaction();
+    }
     try {
-        $existingStatement = $pdo->prepare('SELECT * FROM pf_patrimonial_snapshots WHERE snapshot_date=:date LIMIT 1');
-        $existingStatement->execute([':date' => $snapshotDate]);
-        $existing = $existingStatement->fetch();
+        $existing = false;
+        if (!$newBatch) {
+            $existingStatement = $pdo->prepare('SELECT * FROM pf_patrimonial_snapshots WHERE snapshot_date=:date LIMIT 1');
+            $existingStatement->execute([':date' => $snapshotDate]);
+            $existing = $existingStatement->fetch();
+        }
         $manualOverrides = [];
         if (is_array($existing) && is_string($existing['manual_overrides_json'] ?? null)) {
             $decoded = json_decode((string) $existing['manual_overrides_json'], true);
@@ -205,7 +216,11 @@ function import_fineco_patrimony_spreadsheet(string $path, string $sourceFileNam
         foreach ($fields as $field) { $parameters[':' . $field] = $effective[$field] ?? null; }
         $parameters[':net_assets_adjusted'] = $adjustments['net_assets_adjusted'];
         $parameters[':own_liquidity_adjusted'] = $adjustments['own_liquidity_adjusted'];
-        $statement = $pdo->prepare('INSERT INTO pf_patrimonial_snapshots (snapshot_date,fineco_total_assets,fineco_portfolio_total,liquidity_total,reserved_liquidity,accounting_balance,available_balance,credit_lombard_account,multicurrency_amount,credit_agreed_amount,credit_used_amount,credit_available_amount,net_assets_adjusted,own_liquidity_adjusted,imported_values_json,manual_overrides_json,source_file_name,notes,data_origin) VALUES (:snapshot_date,:fineco_total_assets,:fineco_portfolio_total,:liquidity_total,:reserved_liquidity,:accounting_balance,:available_balance,:credit_lombard_account,:multicurrency_amount,:credit_agreed_amount,:credit_used_amount,:credit_available_amount,:net_assets_adjusted,:own_liquidity_adjusted,:imported_values_json,:manual_overrides_json,:source_file_name,:notes,"IMPORT_FINECO") ON DUPLICATE KEY UPDATE fineco_total_assets=VALUES(fineco_total_assets), fineco_portfolio_total=VALUES(fineco_portfolio_total), liquidity_total=VALUES(liquidity_total), reserved_liquidity=VALUES(reserved_liquidity), accounting_balance=VALUES(accounting_balance), available_balance=VALUES(available_balance), credit_lombard_account=VALUES(credit_lombard_account), multicurrency_amount=VALUES(multicurrency_amount), credit_agreed_amount=VALUES(credit_agreed_amount), credit_used_amount=VALUES(credit_used_amount), credit_available_amount=VALUES(credit_available_amount), net_assets_adjusted=VALUES(net_assets_adjusted), own_liquidity_adjusted=VALUES(own_liquidity_adjusted), imported_values_json=VALUES(imported_values_json), manual_overrides_json=VALUES(manual_overrides_json), source_file_name=VALUES(source_file_name), data_origin="IMPORT_FINECO"');
+        $sql = 'INSERT INTO pf_patrimonial_snapshots (snapshot_date,fineco_total_assets,fineco_portfolio_total,liquidity_total,reserved_liquidity,accounting_balance,available_balance,credit_lombard_account,multicurrency_amount,credit_agreed_amount,credit_used_amount,credit_available_amount,net_assets_adjusted,own_liquidity_adjusted,imported_values_json,manual_overrides_json,source_file_name,notes,data_origin) VALUES (:snapshot_date,:fineco_total_assets,:fineco_portfolio_total,:liquidity_total,:reserved_liquidity,:accounting_balance,:available_balance,:credit_lombard_account,:multicurrency_amount,:credit_agreed_amount,:credit_used_amount,:credit_available_amount,:net_assets_adjusted,:own_liquidity_adjusted,:imported_values_json,:manual_overrides_json,:source_file_name,:notes,"IMPORT_FINECO")';
+        if (!$newBatch) {
+            $sql .= ' ON DUPLICATE KEY UPDATE fineco_total_assets=VALUES(fineco_total_assets), fineco_portfolio_total=VALUES(fineco_portfolio_total), liquidity_total=VALUES(liquidity_total), reserved_liquidity=VALUES(reserved_liquidity), accounting_balance=VALUES(accounting_balance), available_balance=VALUES(available_balance), credit_lombard_account=VALUES(credit_lombard_account), multicurrency_amount=VALUES(multicurrency_amount), credit_agreed_amount=VALUES(credit_agreed_amount), credit_used_amount=VALUES(credit_used_amount), credit_available_amount=VALUES(credit_available_amount), net_assets_adjusted=VALUES(net_assets_adjusted), own_liquidity_adjusted=VALUES(own_liquidity_adjusted), imported_values_json=VALUES(imported_values_json), manual_overrides_json=VALUES(manual_overrides_json), source_file_name=VALUES(source_file_name), data_origin="IMPORT_FINECO"';
+        }
+        $statement = $pdo->prepare($sql);
         $statement->execute($parameters);
         $patrimonialId = (int) ($existing['id'] ?? $pdo->lastInsertId());
         if ($patrimonialId <= 0) {
@@ -224,10 +239,12 @@ function import_fineco_patrimony_spreadsheet(string $path, string $sourceFileNam
         $payload = json_encode($parsed, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $job = $pdo->prepare('INSERT INTO pf_patrimonial_import_jobs (patrimonial_snapshot_id,source_file_name,parsed_payload_json) VALUES (:snapshot_id,:file_name,:payload)');
         $job->execute([':snapshot_id'=>$patrimonialId, ':file_name'=>$sourceFileName, ':payload'=>$payload]);
-        $pdo->commit();
+        if (!$newBatch) {
+            $pdo->commit();
+        }
         return ['patrimonial_snapshot_id'=>$patrimonialId, 'snapshot_date'=>$snapshotDate, 'values'=>$effective, 'dossiers_count'=>count($parsed['dossiers'])];
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        if (!$newBatch && $pdo->inTransaction()) { $pdo->rollBack(); }
         throw $e;
     }
 }

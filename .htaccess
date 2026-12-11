@@ -7,10 +7,15 @@ php_flag display_errors Off
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  RewriteRule ^fineco_import_api\.php$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
   RewriteRule ^(?:config|lib|partials|sql|storage|vendor)(?:/|$) - [F,L,NC]
 </IfModule>
 
 <FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<FilesMatch "^config\.local">
   Require all denied
 </FilesMatch>
 

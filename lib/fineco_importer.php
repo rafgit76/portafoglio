@@ -30,9 +30,11 @@ function fineco_portfolio_import_slot(string $slot): array
 
 function import_fineco_spreadsheet(string $uploadedPath, string $originalFileName, string $snapshotDate, string $dossierCode = 'ordinario'): array
 {
-    $parser = new FinecoXlsxParser();
-    $parsedPositions = $parser->parse($uploadedPath);
+    return save_fineco_portfolio_positions(db(), (new FinecoXlsxParser())->parse($uploadedPath), $originalFileName, $snapshotDate, $dossierCode);
+}
 
+function save_fineco_portfolio_positions(PDO $pdo, array $parsedPositions, string $originalFileName, string $snapshotDate, string $dossierCode, ?int $newBatchSnapshotId = null): array
+{
     $positionsRaw = [];
     foreach ($parsedPositions as $position) {
         if (!defined(FinecoXlsxParser::class . '::SUPPORTS_ACCRUED_INTEREST')) {
@@ -93,41 +95,49 @@ function import_fineco_spreadsheet(string $uploadedPath, string $originalFileNam
         $totalMarket += $p['market_value'];
     }
 
-    $pdo = db();
     $accountTrackerEnabled = account_tracker_schema_ready($pdo);
     $accruedInterestEnabled = account_tracker_accrued_interest_schema_ready($pdo);
     $dossier = $accountTrackerEnabled ? account_tracker_find_dossier($pdo, $dossierCode) : null;
     if ($accountTrackerEnabled && (!$dossier || !(bool) $dossier['is_active'])) {
         throw new RuntimeException('Dossier non disponibile per l\'import.');
     }
-    $pdo->beginTransaction();
+    $ownsTransaction = $newBatchSnapshotId === null;
+    if (!$ownsTransaction && (!$pdo->inTransaction() || !$accountTrackerEnabled || $newBatchSnapshotId <= 0)) {
+        throw new LogicException('Snapshot batch non riservato in una transazione.');
+    }
+    if ($ownsTransaction) {
+        $pdo->beginTransaction();
+    }
 
     try {
-        $stmtSnapshot = $pdo->prepare(
-            'INSERT INTO pf_snapshots (snapshot_date, source_file_name, notes, total_market_value, total_cost_basis, total_unrealized_pnl)
-             VALUES (:snapshot_date, :source_file_name, :notes, 0, 0, 0)
-             ON DUPLICATE KEY UPDATE
-               id = LAST_INSERT_ID(id),
-               source_file_name = IF(source_file_name IS NULL OR source_file_name = "", VALUES(source_file_name), source_file_name),
-               notes = VALUES(notes),
-               created_at = CURRENT_TIMESTAMP'
-        );
+        $snapshotId = $newBatchSnapshotId;
+        if ($ownsTransaction) {
+            $stmtSnapshot = $pdo->prepare(
+                'INSERT INTO pf_snapshots (snapshot_date, source_file_name, notes, total_market_value, total_cost_basis, total_unrealized_pnl)
+                 VALUES (:snapshot_date, :source_file_name, :notes, 0, 0, 0)
+                 ON DUPLICATE KEY UPDATE
+                   id = LAST_INSERT_ID(id),
+                   source_file_name = IF(source_file_name IS NULL OR source_file_name = "", VALUES(source_file_name), source_file_name),
+                   notes = VALUES(notes),
+                   created_at = CURRENT_TIMESTAMP'
+            );
 
-        $stmtSnapshot->execute([
-            ':snapshot_date' => $snapshotDate,
-            ':source_file_name' => $originalFileName,
-            ':notes' => 'Import automatico Fineco',
-        ]);
+            $stmtSnapshot->execute([
+                ':snapshot_date' => $snapshotDate,
+                ':source_file_name' => $originalFileName,
+                ':notes' => 'Import automatico Fineco',
+            ]);
 
-        $snapshotId = (int) $pdo->lastInsertId();
-        if ($snapshotId <= 0) {
-            $q = $pdo->prepare('SELECT id FROM pf_snapshots WHERE snapshot_date = :d LIMIT 1');
-            $q->execute([':d' => $snapshotDate]);
-            $snapshotId = (int) $q->fetchColumn();
+            $snapshotId = (int) $pdo->lastInsertId();
+            if ($snapshotId <= 0) {
+                $q = $pdo->prepare('SELECT id FROM pf_snapshots WHERE snapshot_date = :d LIMIT 1');
+                $q->execute([':d' => $snapshotDate]);
+                $snapshotId = (int) $q->fetchColumn();
+            }
         }
 
         $snapshotRevisionId = 0;
-        if ($accountTrackerEnabled) {
+        if ($ownsTransaction && $accountTrackerEnabled) {
             $hasExistingPositions = $pdo->prepare('SELECT COUNT(*) FROM pf_snapshot_positions WHERE snapshot_id = :snapshot_id');
             $hasExistingPositions->execute([':snapshot_id' => $snapshotId]);
             if ((int) $hasExistingPositions->fetchColumn() > 0) {
@@ -142,7 +152,7 @@ function import_fineco_spreadsheet(string $uploadedPath, string $originalFileNam
                  WHERE snapshot_id = :snapshot_id AND dossier_id = :dossier_id AND data_origin = "IMPORT_FINECO"'
             );
             $deleteImported->execute([':snapshot_id' => $snapshotId, ':dossier_id' => (int) $dossier['id']]);
-        } else {
+        } elseif ($ownsTransaction) {
             $pdo->prepare('DELETE FROM pf_snapshot_positions WHERE snapshot_id = :id')->execute([':id' => $snapshotId]);
         }
 
@@ -342,7 +352,7 @@ function import_fineco_spreadsheet(string $uploadedPath, string $originalFileNam
             ':file_name' => $originalFileName,
             ':source_type' => 'EXCEL',
             ':status' => 'COMPLETED',
-        ':rows_total' => count($parsedPositions),
+            ':rows_total' => count($parsedPositions),
             ':rows_ok' => count($positionsRaw),
             ':rows_error' => 0,
             ':error_summary' => null,
@@ -356,7 +366,9 @@ function import_fineco_spreadsheet(string $uploadedPath, string $originalFileNam
             ? account_tracker_detect_transfer_candidates($pdo, $snapshotId, (int) $dossier['id'])
             : [];
 
-        $pdo->commit();
+        if ($ownsTransaction) {
+            $pdo->commit();
+        }
 
         return [
             'snapshot_id' => $snapshotId,
@@ -368,7 +380,9 @@ function import_fineco_spreadsheet(string $uploadedPath, string $originalFileNam
             'transfer_candidates' => $transferCandidates,
         ];
     } catch (Throwable $e) {
-        $pdo->rollBack();
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         throw $e;
     }
 }

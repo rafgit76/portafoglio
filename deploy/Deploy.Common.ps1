@@ -9,7 +9,7 @@ function Test-PublishPath {
         '.htaccess', 'VERSION', 'account_history.php', 'account.php', 'ai_report_view.php', 'ai_report.php',
         'andamento.php', 'asset.php', 'assets.php', 'bootstrap.php', 'changelog.php', 'compare.php',
         'credit_lines.php', 'dashboard.php', 'dossiers.php', 'earnings_event.php', 'earnings.php',
-        'index.php', 'snapshot.php', 'snapshots.php', 'upload.php',
+        'fineco_import_api.php', 'index.php', 'snapshot.php', 'snapshots.php', 'upload.php',
         'config/config.php', 'config/changelog.php', 'config/asset_classifications.php'
     )
     if ($rootFiles -ccontains $Path) { return $true }

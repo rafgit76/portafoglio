@@ -20,7 +20,7 @@ $config = [
         'base_path' => $env('PORTFOLIO_BASE_PATH', '/apps/portafoglio'),
         'default_currency' => 'EUR',
         'target_php_version' => '8.4',
-        'app_version' => '2.11.2',
+        'app_version' => '2.11.3',
         'public_app_name' => 'Portfolio Investimenti',
         'timezone' => 'Europe/Rome',
         'upload_max_size_mb' => 10,
@@ -40,6 +40,9 @@ $config = [
         'general_thinking_level' => $env('PORTFOLIO_GEMINI_GENERAL_THINKING_LEVEL', 'low'),
         'max_output_tokens' => (int) $env('PORTFOLIO_GEMINI_MAX_OUTPUT_TOKENS', 20000),
         'timeout_seconds' => (int) $env('PORTFOLIO_GEMINI_TIMEOUT_SECONDS', 90),
+    ],
+    'fineco_import' => [
+        'key_sha256' => $env('PORTFOLIO_FINECO_IMPORT_KEY_SHA256', ''),
     ],
     'privacy' => [
         'pin_hash' => $env('PORTFOLIO_PRIVACY_PIN_HASH', ''),

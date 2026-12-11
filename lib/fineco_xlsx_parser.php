@@ -64,7 +64,7 @@ final class FinecoXlsxParser
         'var_euro' => true,
     ];
 
-    public function parse(string $spreadsheetPath, ?string $detectedExtension = null): array
+    public function parse(string $spreadsheetPath, ?string $detectedExtension = null, bool $validateBatchTotals = false): array
     {
         $extension = strtolower($detectedExtension ?? pathinfo($spreadsheetPath, PATHINFO_EXTENSION));
         if ($extension === 'csv') {
@@ -72,7 +72,7 @@ final class FinecoXlsxParser
         }
 
         if (class_exists(IOFactory::class)) {
-            return $this->parseWithPhpSpreadsheet($spreadsheetPath);
+            return $this->parseWithPhpSpreadsheet($spreadsheetPath, $validateBatchTotals);
         }
 
         if ($extension !== 'xlsx') {
@@ -86,6 +86,7 @@ final class FinecoXlsxParser
     {
         $emptyResult = [
             'reliable' => false,
+            'ambiguous' => false,
             'detected_slot' => null,
             'label' => 'Non rilevato',
             'evidence' => [],
@@ -138,7 +139,6 @@ final class FinecoXlsxParser
                 $normalized = $this->normalizeDossierMetadata($text);
                 if (str_contains($normalized, 'credit lombard') || str_contains($normalized, 'dossier a pegno') || str_contains($normalized, 'dossier a garanzia') || str_contains($normalized, ' a pegno')) {
                     $matches['credit_lombard'][] = $text;
-                    continue;
                 }
                 if (str_contains($normalized, 'dossier ordinario') || str_contains($normalized, 'dossier principale')) {
                     $matches['main'][] = $text;
@@ -164,13 +164,14 @@ final class FinecoXlsxParser
                 ];
             }
 
+            $emptyResult['ambiguous'] = $creditMatches !== [] && $mainMatches !== [];
             return $emptyResult;
         } finally {
             $spreadsheet->disconnectWorksheets();
         }
     }
 
-    private function parseWithPhpSpreadsheet(string $spreadsheetPath): array
+    private function parseWithPhpSpreadsheet(string $spreadsheetPath, bool $validateBatchTotals): array
     {
         $readerType = IOFactory::identify($spreadsheetPath);
         if (!in_array($readerType, ['Xls', 'Xlsx'], true)) {
@@ -219,9 +220,35 @@ final class FinecoXlsxParser
                 throw new RuntimeException('Nessuna posizione valida trovata nel file caricato.');
             }
 
+            if ($validateBatchTotals) {
+                $this->validateBatchTotals($sheet, $detection['row'], $positions);
+            }
             return $positions;
         } finally {
             $spreadsheet->disconnectWorksheets();
+        }
+    }
+
+    private function validateBatchTotals(Worksheet $sheet, int $header, array $positions): void
+    {
+        $totals = [];
+        for ($row = $header + 1; $row <= $sheet->getHighestDataRow(); $row++) {
+            if (trim((string) $sheet->getCell([1, $row])->getValue()) === 'EUR') {
+                $cost = $sheet->getCell([12, $row])->getValue();
+                $market = $sheet->getCell([13, $row])->getValue();
+                if (is_numeric($cost) && is_numeric($market)) {
+                    $totals[] = [(float) $cost, (float) $market];
+                }
+            }
+        }
+        $read = array_column($positions, 'isin');
+        if (count($read) !== count(array_unique($read)) || array_filter($read, static fn(string $isin): bool => !preg_match('/^[A-Z]{2}[A-Z0-9]{9}[0-9]$/D', $isin))) {
+            throw new RuntimeException('ISIN mancante, non valido o duplicato nel dossier.');
+        }
+        if (count($totals) !== 1
+            || abs(round(array_sum(array_column($positions, 'costBasis')) - $totals[0][0], 2)) > 0.03
+            || abs(round(array_sum(array_column($positions, 'marketValue')) - $totals[0][1], 2)) > 0.03) {
+            throw new RuntimeException('Totali EUR interni del dossier non riconciliati.');
         }
     }
 
