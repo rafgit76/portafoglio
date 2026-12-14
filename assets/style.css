@@ -2583,6 +2583,20 @@ tbody tr.snapshot-row-min:hover {
 .pne-summary-heading h3 { margin: 0; color: var(--pne-accent); font-size: clamp(1rem, 1.6vw, 1.32rem); }
 .pne-summary-value { margin: 0; color: var(--pne-accent); font-size: clamp(1.65rem, 4vw, 3.45rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
 .pne-summary-note { margin: 0; color: var(--muted); font-size: .85rem; }
+.status-pill.pne-status-provisional { background: #fff3da; color: #774600; border-color: #dfb66a; }
+.pne-summary-review {
+    margin-top: .35rem;
+    padding: .55rem .7rem;
+    border-inline-start: 3px solid #d99a37;
+    border-radius: .3rem;
+    background: #fff7e7;
+    color: #63451c;
+    font-size: .85rem;
+}
+.pne-summary-review p { margin: 0; }
+.pne-summary-review details { margin-top: .3rem; }
+.pne-summary-review summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.pne-summary-review ul { margin: .25rem 0 0; padding-inline-start: 1.15rem; }
 .pne-meta { margin: .55rem 0 0; }
 @media (max-width: 700px) {
     .pne-summary { grid-template-columns: minmax(0, 1fr); }

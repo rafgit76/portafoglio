@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.11.4',
+        'date' => '2026-12-14',
+        'title' => 'PNE provvisorio in dashboard',
+        'changes' => [
+            'Quando disponibile, la card mostra il valore provvisorio con il motivo della mancata verifica e gli eventuali scarti.',
+            'Il valore provvisorio resta escluso dal grafico del PNE e dai confronti. Nessuna modifica ai dati.',
+        ],
+    ],
+    [
         'version' => '2.11.3',
         'date' => '2026-12-11',
         'title' => 'Fineco Importa senza browser',

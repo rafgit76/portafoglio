@@ -10,7 +10,14 @@ const root = path.resolve(__dirname, '..');
 const php = process.env.PHP_BIN || 'php';
 const fixture = (mode) => execFileSync(php, ['-d', 'extension=pdo_sqlite', path.join(__dirname, 'economic_patrimony_ui_fixture.php'), mode]);
 const output = fs.mkdtempSync(path.join(os.tmpdir(), 'portfolio-pne-'));
-const pages = Object.fromEntries(['dashboard', 'dashboard-week', 'dashboard-pending', 'dashboard-empty', 'history', 'history-detail', 'account'].map(mode => [mode, fixture(mode)]));
+const alternateDashboards = new Map([
+    ['/pending', 'dashboard-pending'],
+    ['/mismatch', 'dashboard-mismatch'],
+    ['/unconfirmed-credit', 'dashboard-unconfirmed-credit'],
+    ['/no-credit', 'dashboard-no-credit'],
+    ['/empty', 'dashboard-empty'],
+]);
+const pages = Object.fromEntries(['dashboard', 'dashboard-week', ...alternateDashboards.values(), 'history', 'history-detail', 'account'].map(mode => [mode, fixture(mode)]));
 const assets = new Set(['/assets/style.css', '/assets/economic-patrimony.js', '/assets/vendor/chart.umd.min.js']);
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -21,7 +28,7 @@ const server = http.createServer((req, res) => {
     const mode = url.pathname.includes('account_history.php')
         ? url.searchParams.has('view') ? 'history-detail' : 'history'
         : url.pathname.endsWith('/account.php') ? 'account' : url.searchParams.has('pne_period') ? 'dashboard-week'
-            : url.pathname === '/pending' ? 'dashboard-pending' : url.pathname === '/empty' ? 'dashboard-empty' : 'dashboard';
+            : alternateDashboards.get(url.pathname) ?? 'dashboard';
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.end(pages[mode]);
 });
@@ -45,6 +52,7 @@ const server = http.createServer((req, res) => {
             assert.match(await fineco.locator('.pne-summary-note').textContent(), /includere il fido accordato/);
             assert.match(await page.locator('.pne-summary-card').first().locator('.pne-summary-note').textContent(), /Al netto del fido accordato/);
             assert.equal(await page.locator('.pne-summary .status-pill').count(), 1);
+            assert.equal(await page.locator('.pne-summary-review').count(), 0);
             assert.equal(await fineco.locator('.status-pill').count(), 0);
             assert.equal(await page.locator('#pne .pne-cards .card').count(), 4);
             const [pneBounds, finecoBounds] = await page.locator('.pne-summary-card').evaluateAll(cards => cards.map(card => card.getBoundingClientRect().toJSON()));
@@ -84,12 +92,33 @@ const server = http.createServer((req, res) => {
             if (width === 1600) await page.screenshot({ path: path.join(output, 'conto.png'), fullPage: true });
             await page.getByRole('link', { name: 'Andamento patrimonio', exact: true }).click();
             assert.equal(await page.locator('.pne-compact-table thead th').count(), 8);
+            await page.goto(url + '/pending');
+            assert.equal(await page.locator('.pne-headline-value').textContent(), 'EUR 154.570,35');
+            assert.equal(await page.locator('.pne-summary .status-pill').textContent(), 'PROVVISORIO');
+            assert.equal(await fineco.locator('.pne-summary-value').textContent(), 'EUR 164.070,35');
+            const review = page.locator('.pne-summary-review');
+            assert.match(await review.locator('p').textContent(), /Operazioni in corso: EUR 200,95/);
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Card provvisoria deborda a ${width}px`);
+            await page.locator('.pne-summary').screenshot({ path: path.join(output, `card-provvisoria-${width}.png`) });
+            await review.locator('summary').click();
+            assert.match(await review.locator('details[open] li').first().textContent(), /scarto EUR -200,95/);
+            assert.deepEqual(await page.locator('#pne .pne-deltas dd').allTextContents(), ['N/D', 'N/D', 'N/D', 'N/D']);
+            await page.waitForFunction(() => window.Chart?.getChart('pne-dashboard-chart'));
+            assert.deepEqual(await page.evaluate(() => Chart.getChart('pne-dashboard-chart').data.datasets[0].data), [149700, null, 154586.60, null]);
             await page.close();
         }
         const page = await browser.newPage();
-        await page.goto(url + '/pending');
+        await page.route('**/*', route => route.request().url().startsWith(url) ? route.continue() : route.abort());
+        await page.goto(url + '/mismatch');
+        assert.equal(await page.locator('.pne-headline-value').textContent(), 'EUR 154.570,35');
+        assert.match(await page.locator('.pne-summary-review p').textContent(), /Saldo disponibile vs fido disponibile: scarto EUR 0,63/);
+        await page.goto(url + '/unconfirmed-credit');
+        assert.equal(await page.locator('.pne-summary .status-pill').textContent(), 'PROVVISORIO');
+        assert.match(await page.locator('.pne-summary-card').first().locator('.pne-summary-note').textContent(), /sottrae tutto il fido accordato \(EUR 9\.500,00\)/);
+        await page.goto(url + '/no-credit');
         assert.equal(await page.locator('.pne-headline-value').textContent(), 'N/D');
-        assert.equal(await page.locator('.pne-summary .status-pill').textContent(), 'DA VERIFICARE');
+        assert.equal(await page.locator('.pne-summary .status-pill').textContent(), 'NON DISPONIBILE');
+        assert.match(await page.locator('.pne-summary-review p').textContent(), /Fido incluso nel totale Fineco non dimostrato/);
         assert.equal(await page.locator('.pne-summary-fineco .pne-summary-value').textContent(), 'EUR 164.070,35');
         await page.goto(url + '/empty');
         assert.deepEqual(await page.locator('.pne-summary-value').allTextContents(), ['N/D', 'N/D']);

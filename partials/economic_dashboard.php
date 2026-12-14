@@ -5,6 +5,23 @@ $pneChanges = economic_patrimony_changes($economicHistory);
 $pnePeriods = ['week' => '1 sett.', 'month' => '1 mese', 'quarter' => '3 mesi', 'semester' => '6 mesi', 'ytd' => 'Da gennaio', 'all' => 'Tutto'];
 $pnePeriod = array_key_exists(is_string($_GET['pne_period'] ?? null) ? $_GET['pne_period'] : '', $pnePeriods) ? $_GET['pne_period'] : 'all';
 $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]);
+$pneNeedsReview = $pneSnapshot !== null && !$economicDetail['reliable'];
+$pneAssumesCredit = $economicDetail['credit_included'] === null && ($economicDetail['credit_agreed'] ?? -1) >= 0;
+$pneProvisional = $pneNeedsReview && $economicDetail['candidate'] !== null
+    && ($economicDetail['credit_included'] !== null || $pneAssumesCredit);
+$pneDisplayValue = $pneProvisional ? $economicDetail['candidate'] : $economicDetail['pne'];
+$pneBadge = $pneProvisional ? 'PROVVISORIO' : ($pneNeedsReview ? 'NON DISPONIBILE' : $economicDetail['status']);
+$pneReviewNotes = [];
+if ($pneNeedsReview) {
+    foreach ($economicDetail['issues'] as $issue) {
+        if (str_starts_with($issue, 'Operazioni in corso:') && $economicDetail['pending_operations'] !== null) {
+            array_unshift($pneReviewNotes, 'Operazioni in corso: ' . $pneMoney($economicDetail['pending_operations']));
+            continue;
+        }
+        $difference = $economicDetail['checks'][$issue] ?? null;
+        $pneReviewNotes[] = $issue . ($difference === null ? '' : ': scarto ' . $pneMoney($difference));
+    }
+}
 ?>
 <section class="panel pne-hero" id="pne">
     <div class="panel-head">
@@ -16,11 +33,28 @@ $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]
             <header class="pne-summary-heading">
                 <h3>Patrimonio netto economico</h3>
                 <?php if ($pneSnapshot !== null): ?>
-                    <span class="status-pill<?= $economicDetail['reliable'] ? ' status-pill-success' : '' ?>"><?= e($economicDetail['status']) ?></span>
+                    <span class="status-pill<?= $pneProvisional ? ' pne-status-provisional' : ($economicDetail['reliable'] ? ' status-pill-success' : '') ?>"><?= e($pneBadge) ?></span>
                 <?php endif; ?>
             </header>
-            <p class="pne-summary-value pne-headline-value"><?= e($pneMoney($economicDetail['pne'])) ?></p>
-            <p class="pne-summary-note">Al netto del fido accordato incluso nel totale Fineco.</p>
+            <p class="pne-summary-value pne-headline-value"><?= e($pneMoney($pneDisplayValue)) ?></p>
+            <?php if ($pneProvisional && $pneAssumesCredit): ?>
+                <p class="pne-summary-note">La stima sottrae tutto il fido accordato (<?= e($pneMoney($economicDetail['credit_agreed'])) ?>), ma non &egrave; confermato che sia incluso per intero nel totale Fineco.</p>
+            <?php else: ?>
+                <p class="pne-summary-note">Al netto del fido accordato incluso nel totale Fineco.</p>
+            <?php endif; ?>
+            <?php if ($pneReviewNotes !== []): ?>
+                <div class="pne-summary-review">
+                    <p><strong>Da controllare:</strong> <?= e($pneReviewNotes[0]) ?></p>
+                    <?php if (count($pneReviewNotes) > 1): ?>
+                        <details>
+                            <summary>Altri controlli (<?= count($pneReviewNotes) - 1 ?>)</summary>
+                            <ul>
+                                <?php foreach (array_slice($pneReviewNotes, 1) as $note): ?><li><?= e($note) ?></li><?php endforeach; ?>
+                            </ul>
+                        </details>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         </article>
         <article class="pne-summary-card pne-summary-fineco">
             <header class="pne-summary-heading"><h3>Patrimonio Fineco</h3></header>
@@ -37,7 +71,11 @@ $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]
                 <div><dt><?= e($label) ?></dt><dd class="<?= ($change['delta'] ?? 0) < 0 ? 'neg' : (($change['delta'] ?? 0) > 0 ? 'pos' : '') ?>" title="<?= e($change['date'] ?? '') ?>"><?= e($change === null ? 'N/D' : sprintf('%s%s%s', $change['delta'] > 0 ? '+' : '', number_format($change['delta'], 2, ',', '.'), $change['pct'] === null ? ' EUR' : ' EUR · ' . number_format($change['pct'], 2, ',', '.') . '%')) ?></dd></div>
             <?php endforeach; ?>
         </dl>
-        <p class="tiny-note">Variazioni del PNE, non rendimenti. Per settimana e mese si usa l'ultimo riferimento attendibile alla data o prima.</p>
+        <?php if ($pneProvisional): ?>
+            <p class="tiny-note">Il valore provvisorio non entra nel grafico del PNE o nei confronti.</p>
+        <?php else: ?>
+            <p class="tiny-note">Variazioni del PNE, non rendimenti. Per settimana e mese si usa l'ultimo riferimento attendibile alla data o prima.</p>
+        <?php endif; ?>
         <?php
         $pneOrdinary = $pneLombard = null;
         foreach ($accountMetrics['imported_dossiers'] as $dossier) {

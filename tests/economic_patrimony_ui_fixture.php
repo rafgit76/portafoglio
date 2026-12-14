@@ -45,6 +45,11 @@ function economic_fixture_database(string $mode = ''): PDO
     foreach ($fixtures as $values) {
         [$id, $date, , $portfolio] = $values;
         if ($mode !== 'dashboard-empty') {
+            if ($id === 4) {
+                if ($mode === 'dashboard-mismatch') { $values[11] = 9036.37; }
+                if ($mode === 'dashboard-unconfirmed-credit') { $values[7] = null; }
+                if ($mode === 'dashboard-no-credit') { $values[9] = null; }
+            }
             $insertWealth->execute($values);
             $pending = $mode === 'dashboard-pending' && $id === 4 ? 200.95 : 0;
             $insertPayload->execute([$id, json_encode(['details' => ['totale operazioni in corso' => $pending]])]);
