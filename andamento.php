@@ -21,12 +21,24 @@ $typeSummary = andamento_latest_type_summary($orderedRows, $columns);
 $requestedAssetType = $_GET['asset_type'] ?? 'all';
 $selectedAssetType = is_string($requestedAssetType) && isset($assetTypeOptions[$requestedAssetType])
     ? $requestedAssetType : 'all';
-if (!$quantityMode && $selectedAssetType !== 'all') {
-    $columns = array_values(array_filter(
-        $columns,
-        static fn(array $column): bool => (string) $column['asset_type'] === $selectedAssetType
-    ));
+$showFormerTitles = ($_GET['include_former'] ?? '') === '1';
+$formerTitleCount = 0;
+if (!$quantityMode) {
+    if ($selectedAssetType !== 'all') {
+        $columns = array_values(array_filter(
+            $columns,
+            static fn(array $column): bool => (string) $column['asset_type'] === $selectedAssetType
+        ));
+    }
+    $heldColumns = andamento_held_columns($orderedRows, $columns);
+    $formerTitleCount = count($columns) - count($heldColumns);
+    if (!$showFormerTitles) {
+        $columns = $heldColumns;
+    }
 }
+$andamentoFilterQuery = static fn(array $params): string => http_build_query(
+    $params + ($showFormerTitles ? ['include_former' => '1'] : [])
+);
 
 $assetTypeOrder = [
     'AZIONE' => 1,
@@ -107,7 +119,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
 
     $generatedAt = (new DateTimeImmutable('now'))->format('Y-m-d H:i');
     $sheet->setCellValue('A1', 'Andamento storico per titolo');
-    $sheet->setCellValue('A2', 'Generato il ' . $generatedAt . ' - Strumenti: ' . $assetTypeOptions[$selectedAssetType] . ' - Snapshot: ' . count($orderedRows) . ' - Titoli: ' . count($columns));
+    $sheet->setCellValue('A2', 'Generato il ' . $generatedAt . ' - Strumenti: ' . $assetTypeOptions[$selectedAssetType] . ' - Snapshot: ' . count($orderedRows) . ' - Titoli: ' . count($columns) . ' - ' . ($showFormerTitles ? 'Storico incluso' : 'Solo in portafoglio'));
 
     $headerRow = 4;
     $metricRow = 5;
@@ -221,8 +233,15 @@ include __DIR__ . '/partials/header.php';
                         <option value="<?= e($typeCode) ?>"<?= $selectedAssetType === $typeCode ? ' selected' : '' ?>><?= e($typeLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
+                <label class="andamento-include-former">
+                    <input type="checkbox" name="include_former" value="1"<?= $showFormerTitles ? ' checked' : '' ?> onchange="this.form.requestSubmit()">
+                    <span>Mostra anche i titoli non pi&ugrave; in portafoglio</span>
+                </label>
                 <button class="btn-secondary btn-sm" type="submit">Applica</button>
             </form>
+            <?php if ($formerTitleCount > 0): ?>
+                <p class="tiny-note andamento-former-count"><?= $formerTitleCount ?> <?= $formerTitleCount === 1 ? 'titolo storico' : 'titoli storici' ?> <?= $showFormerTitles ? ($formerTitleCount === 1 ? 'visibile' : 'visibili') : ($formerTitleCount === 1 ? 'nascosto' : 'nascosti') ?> nella categoria selezionata.</p>
+            <?php endif; ?>
         </div>
         <div class="andamento-hero-actions"><span class="muted-small">Snapshot: <?= count($orderedRows) ?> | Titoli: <?= count($columns) ?> | Colonne dati: <?= count($columns) * 3 ?></span>
             <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php?view=quantity">Storico quantit&agrave;</a></div>
@@ -241,7 +260,7 @@ include __DIR__ . '/partials/header.php';
                 $summary = $typeSummary['types'][$type] ?? ['count' => 0, 'market_value' => 0.0];
                 $count = $summary['count'];
                 ?>
-                <a class="andamento-filter-tile" href="<?= e(app_base_path()) ?>/andamento.php?asset_type=<?= e(rawurlencode($type)) ?>"<?= $selectedAssetType === $type ? ' aria-current="true"' : '' ?>>
+                <a class="andamento-filter-tile" href="<?= e(app_base_path()) ?>/andamento.php?<?= e($andamentoFilterQuery(['asset_type' => $type])) ?>"<?= $selectedAssetType === $type ? ' aria-current="true"' : '' ?>>
                     <span class="andamento-filter-tile-label"><?= e($label) ?></span>
                     <span class="andamento-filter-tile-count"><?= number_format($count, 0, ',', '.') ?> <?= $count === 1 ? 'titolo' : 'titoli' ?></span>
                     <strong class="andamento-filter-tile-value"><?= $typeSummary['types'] !== [] ? e($formatMoney($summary['market_value'])) : 'N/D' ?></strong>
@@ -258,6 +277,8 @@ include __DIR__ . '/partials/header.php';
 <section class="panel">
     <?php if (!$orderedRows): ?>
         <p>Dati insufficienti per costruire l'andamento. Servono snapshot con posizioni salvate.</p>
+    <?php elseif (!$columns && $formerTitleCount > 0): ?>
+        <p>Nessun titolo della categoria selezionata in portafoglio nell'ultimo snapshot. Attiva il filtro per mostrare i titoli storici.</p>
     <?php elseif (!$columns): ?>
         <p>Nessun titolo della categoria selezionata negli snapshot disponibili.</p>
     <?php else: ?>
@@ -413,7 +434,7 @@ include __DIR__ . '/partials/header.php';
         <div class="andamento-pagination andamento-pagination-bottom" id="andamentoPagerBottom"></div>
 
         <div class="andamento-export-actions">
-            <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/andamento.php?export=xlsx&amp;asset_type=<?= e(rawurlencode($selectedAssetType)) ?>">
+            <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/andamento.php?<?= e($andamentoFilterQuery(['export' => 'xlsx', 'asset_type' => $selectedAssetType])) ?>">
                 <span class="export-file-icon" aria-hidden="true">XLS</span>
                 <span>Esporta Excel</span>
             </a>

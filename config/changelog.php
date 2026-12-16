@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.11.5',
+        'date' => '2026-12-16',
+        'title' => 'Titoli storici in Andamento',
+        'changes' => [
+            'Per impostazione predefinita, Andamento mostra solo i titoli con posizione aperta nell\'ultimo snapshot, per tutte le categorie.',
+            'Il filtro per mostrare anche i titoli non piu in portafoglio conserva tutte le rilevazioni e si applica anche a Excel.',
+        ],
+    ],
+    [
         'version' => '2.11.4',
         'date' => '2026-12-14',
         'title' => 'PNE provvisorio in dashboard',

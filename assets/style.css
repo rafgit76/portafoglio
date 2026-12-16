@@ -2853,6 +2853,19 @@ tbody tr.snapshot-row-min:hover {
 .andamento-type-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .9rem; }
 .andamento-type-filter label { font-weight: 700; color: var(--title); }
 .andamento-type-filter select { width: auto; min-width: 10rem; }
+.andamento-include-former {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    max-width: 100%;
+    padding: .4rem .65rem;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-soft);
+    cursor: pointer;
+}
+.andamento-include-former input { flex: 0 0 auto; width: 1rem; height: 1rem; margin: 0; accent-color: var(--primary-strong); }
+.andamento-former-count { margin: .4rem 0 0; }
 .andamento-quick-filters { margin-top: 1rem; }
 .andamento-quick-filters .tiny-note { margin: 0 0 .45rem; }
 .andamento-filter-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; max-width: 52rem; }
@@ -3529,6 +3542,7 @@ tbody tr.snapshot-row-min:hover {
 
     .andamento-toolbar,
     .andamento-type-filter,
+    .andamento-former-count,
     .andamento-quick-filters,
     .andamento-pagination,
     .andamento-export-actions {

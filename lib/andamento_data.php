@@ -40,15 +40,21 @@ function andamento_load_data(PDO $pdo, bool $allAssetTypes): array
     return ['columns' => $columns, 'rows' => array_values($rows)];
 }
 
+function andamento_held_columns(array $rows, array $columns): array
+{
+    $values = $rows === [] ? [] : $rows[array_key_last($rows)]['values'];
+    return array_values(array_filter(
+        $columns,
+        static fn(array $column): bool => (float) ($values[(int) $column['id']]['quantity'] ?? 0) !== 0.0
+    ));
+}
+
 function andamento_latest_type_summary(array $rows, array $columns): array
 {
     $latest = $rows === [] ? null : $rows[array_key_last($rows)];
     $types = [];
-    foreach ($columns as $column) {
-        $value = $latest['values'][(int) $column['id']] ?? null;
-        if ($value === null) {
-            continue;
-        }
+    foreach (andamento_held_columns($rows, $columns) as $column) {
+        $value = $latest['values'][(int) $column['id']];
         $type = (string) $column['asset_type'];
         $types[$type] ??= ['count' => 0, 'market_value' => 0.0];
         $types[$type]['count']++;

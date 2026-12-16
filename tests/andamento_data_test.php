@@ -35,4 +35,16 @@ $summary = andamento_latest_type_summary(array_slice($all['rows'], 0, 2), $all['
 $assert($summary['snapshot_date'] === '2026-11-16' && $summary['types'] === ['BTP' => ['count' => 1, 'market_value' => 1500.0]], 'riepilogo solo ultimo snapshot, niente titoli storici assenti');
 $assert(andamento_latest_type_summary($all['rows'], $all['columns']) === ['snapshot_date' => '2026-11-18', 'types' => []], 'ultimo snapshot vuoto distinto da uno snapshot precedente');
 $assert(andamento_latest_type_summary([], []) === ['snapshot_date' => null, 'types' => []], 'riepilogo senza snapshot');
+$assert(andamento_held_columns($all['rows'], $all['columns']) === [], 'uno snapshot vuoto non riporta in portafoglio le posizioni precedenti');
+$assert(andamento_held_columns([], $all['columns']) === [], 'nessuna posizione senza snapshot');
+$held = andamento_held_columns(array_slice($all['rows'], 0, 2), $all['columns']);
+$assert(array_column($held, 'id') === [2], 'titolo assente nascosto indipendentemente dalla categoria');
+$held = andamento_held_columns(array_slice($all['rows'], 0, 3), $all['columns']);
+$assert(array_column($held, 'id') === [1, 2], 'titolo che torna nel portafoglio ricompare automaticamente');
+$latest = $all['rows'][2];
+$latest['values'][1]['quantity'] = 0.0;
+$latest['values'][2]['quantity'] = -5.0;
+$held = andamento_held_columns([$latest], $all['columns']);
+$assert(array_column($held, 'id') === [2], 'quantita zero esclusa, posizione negativa ancora aperta');
+$assert(array_keys(andamento_latest_type_summary([$latest], $all['columns'])['types']) === ['BTP'], 'riepilogo coerente con le posizioni aperte');
 echo "OK: $count controlli query e aggregazione isolati in SQLite.\n";

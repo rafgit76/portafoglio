@@ -9,9 +9,10 @@ const root = path.resolve(__dirname, '..');
 const fixture = path.join(__dirname, 'andamento_route_fixture.php');
 const php = process.env.PHP_BIN || 'php';
 const modes = { all: 'main', ETF: 'etf', BTP: 'btp', AZIONE: 'azione', PAC: 'pac' };
-const rendered = Object.fromEntries(Object.entries(modes).map(([type, mode]) => [type,
-    execFileSync(php, ['-d', 'extension=pdo_sqlite', fixture, mode], { encoding: 'utf8' }),
-]));
+const rendered = Object.fromEntries(Object.entries(modes).flatMap(([type, mode]) => [false, true].map((showFormer) => [
+    type + showFormer,
+    execFileSync(php, ['-d', 'extension=pdo_sqlite', fixture, mode, ...(showFormer ? ['former'] : [])], { encoding: 'utf8' }),
+])));
 const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (url.pathname === '/assets/style.css' || url.pathname === '/assets/andamento-extremes.js') {
@@ -20,8 +21,9 @@ const server = http.createServer((req, res) => {
         return;
     }
     const type = url.searchParams.get('asset_type') || 'all';
+    const showFormer = url.searchParams.get('include_former') === '1';
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/style.css"></head><body><main class="container">' + (rendered[type] || rendered.all) + '</main></body></html>');
+    res.end('<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/style.css"></head><body><main class="container">' + (rendered[type + showFormer] || rendered['all' + showFormer]) + '</main></body></html>');
 });
 
 (async () => {
@@ -39,7 +41,9 @@ const server = http.createServer((req, res) => {
             assert.equal(await page.locator('.andamento-extremes-table tbody tr').count(), 5);
             const quickFilters = page.getByRole('navigation', { name: 'Filtri rapidi per strumento' });
             const filters = quickFilters.getByRole('link');
+            const includeFormer = page.locator('input[name="include_former"]');
             assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'all');
+            assert(!(await includeFormer.isChecked()), 'i titoli storici si mostrano su richiesta');
             assert.equal(await quickFilters.locator('[aria-current]').count(), 0);
             assert.equal(await page.locator('.andamento-quick-filters time').getAttribute('datetime'), '2026-11-17');
             assert.deepEqual((await filters.allTextContents()).map((s) => s.replace(/\s+/g, ' ').trim()), [
@@ -67,11 +71,28 @@ const server = http.createServer((req, res) => {
                 await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `filtro-${width}.png`) });
             }
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=PAC'),
+                page.waitForURL('**/andamento.php?asset_type=ETF&include_former=1'),
+                includeFormer.check(),
+            ]);
+            assert(await includeFormer.isChecked());
+            assert.equal(await page.locator('#andamentoTable thead tr:first-child th').count(), 3);
+            assert.deepEqual(await page.locator('#andamentoTable .andamento-heading-title').allTextContents(), ['ETX', 'ETS']);
+            assert((await page.locator('.andamento-extremes-table tbody').textContent()).includes('ETF uscito'));
+            assert((await page.locator('.andamento-export-actions a').getAttribute('href')).includes('include_former=1'));
+            if (process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR) {
+                await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `storico-${width}.png`) });
+            }
+            await Promise.all([
+                page.waitForURL('**/andamento.php?asset_type=PAC&include_former=1'),
                 quickFilters.getByRole('link', { name: /^PAC/ }).click(),
             ]);
             assert.equal(await quickFilters.getByRole('link', { name: /^PAC/ }).getAttribute('aria-current'), 'true');
-            assert(await page.getByText('Nessun titolo della categoria selezionata negli snapshot disponibili.').isVisible());
+            assert((await page.locator('.andamento-extremes-table tbody').textContent()).includes('Fondo storico'));
+            await Promise.all([
+                page.waitForURL('**/andamento.php?asset_type=PAC'),
+                includeFormer.uncheck(),
+            ]);
+            assert(await page.getByText("Nessun titolo della categoria selezionata in portafoglio nell'ultimo snapshot.", { exact: false }).isVisible());
             await Promise.all([
                 page.waitForURL('**/andamento.php?asset_type=BTP'),
                 page.locator('#andamentoAssetType').selectOption('BTP'),
@@ -111,18 +132,19 @@ const server = http.createServer((req, res) => {
         const fallback = await browser.newPage({ javaScriptEnabled: false });
         await fallback.goto(base + '/andamento.php');
         await fallback.locator('#andamentoAssetType').selectOption('BTP');
+        await fallback.locator('input[name="include_former"]').check();
         await Promise.all([
-            fallback.waitForURL('**/andamento.php?asset_type=BTP'),
+            fallback.waitForURL('**/andamento.php?asset_type=BTP&include_former=1'),
             fallback.getByRole('button', { name: 'Applica' }).click(),
         ]);
-        assert((await fallback.locator('.andamento-extremes-table tbody').textContent()).includes('BTP test'));
+        assert((await fallback.locator('.andamento-extremes-table tbody').textContent()).includes('BTP storico'));
         await Promise.all([
-            fallback.waitForURL('**/andamento.php?asset_type=ETF'),
+            fallback.waitForURL('**/andamento.php?asset_type=ETF&include_former=1'),
             fallback.getByRole('navigation', { name: 'Filtri rapidi per strumento' }).getByRole('link', { name: /^ETF/ }).click(),
         ]);
         assert.equal(await fallback.locator('#andamentoAssetType').inputValue(), 'ETF');
         await fallback.close();
-        console.log('OK: selettori con riepilogo, menu a tendina, Tutti iniziale, layout desktop/mobile, data fissa e uso senza JavaScript.');
+        console.log('OK: filtro titoli detenuti/storici, selettori per categoria, desktop/mobile, data fissa e uso senza JavaScript.');
     } finally {
         await browser.close();
         await new Promise((resolve) => server.close(resolve));
