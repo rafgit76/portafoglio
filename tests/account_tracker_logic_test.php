@@ -226,6 +226,29 @@ $accountFacts = ai_report_build_account_verified_facts($accountPayload);
 $assert(str_contains($accountFacts, 'credito disponibile restano separati dal patrimonio'), 'semantica credito separata nel prompt');
 $assert(ai_report_type_label('account_weekly_changes', true) === 'Patrimonio settimanale', 'tipo archivio patrimonio settimanale');
 
+$summaryRows = [
+    ['snapshot_date' => '2026-03-01', 'pne' => 120000.0, 'pne_status' => 'VERIFICATO', 'fineco_total_assets' => 132000.0],
+    ['snapshot_date' => '2026-03-03', 'pne' => 123456.78, 'pne_status' => 'VERIFICATO', 'fineco_total_assets' => 135456.78],
+];
+$summaryBuilt = ai_report_build_account_payload_from_rows($summaryRows);
+$summary = ['pne' => 123456.78, 'pne_status' => 'VERIFICATO', 'fineco_total_assets' => 135456.78];
+$assert(ai_report_account_summary_snapshot($summaryBuilt['payload']) === $summary, 'riepilogo dallo snapshot finale, non dal testo del report');
+$legacyAccountReport = ['type' => 'account_general', 'date_from' => '2026-03-01', 'date_to' => '2026-03-03', 'data_hash' => $summaryBuilt['hash']];
+$rowsWithNewer = [...$summaryRows, ['snapshot_date' => '2026-03-04', 'pne' => 142000.0]];
+$assert(ai_report_archived_account_summary($legacyAccountReport, static fn(): array => $rowsWithNewer) === $summary, 'archivio precedente recuperabile senza usare snapshot successivi');
+$correctedRows = $summaryRows;
+$correctedRows[0]['fineco_total_assets'] = 133000.0;
+$assert(ai_report_archived_account_summary($legacyAccountReport, static fn(): array => $correctedRows) === null, 'nessun riepilogo per archivio precedente con dati modificati');
+$assert(ai_report_archived_account_summary($legacyAccountReport, static fn(): array => []) === null, 'archivio leggibile senza gli snapshot originari');
+$noRead = static fn(): array => throw new LogicException('Lettura inattesa');
+$assert(ai_report_archived_account_summary($legacyAccountReport + ['account_summary' => $summary], $noRead) === $summary, 'riepilogo salvato indipendente dal DB');
+$assert(ai_report_archived_account_summary(['type' => 'account_weekly_changes', 'account_summary' => $summary], $noRead) === null, 'nessuna card nei report settimanali');
+$summaryRows[1]['pne_status'] = 'DA VERIFICARE';
+$pendingSummary = ai_report_account_summary_snapshot(['series' => $summaryRows]);
+$assert($pendingSummary['pne'] === null && $pendingSummary['pne_status'] === 'DA VERIFICARE' && $pendingSummary['fineco_total_assets'] === 135456.78, 'nessun PNE sostitutivo da date precedenti quando il finale non quadra');
+$summaryRows[1]['pne_status'] = 'RICOSTRUITO';
+$assert(ai_report_account_summary_snapshot(['series' => $summaryRows]) === array_replace($summary, ['pne_status' => 'RICOSTRUITO']), 'PNE ricostruito conserva importo e stato distinti');
+
 $postLombardRows = [
     [
         'id' => 10,

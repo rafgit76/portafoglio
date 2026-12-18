@@ -2,6 +2,24 @@
 
 return [
     [
+        'version' => '2.11.7',
+        'date' => '2026-12-18',
+        'title' => 'Riepilogo patrimoniale nel PDF',
+        'changes' => [
+            'Il report complessivo apre con due riquadri affiancati per PNE e Patrimonio Fineco, riferiti allo snapshot finale.',
+            'Lo stato del PNE distingue il valore verificato da quello ricostruito o non disponibile. I report gia archiviati mostrano i riquadri solo se i dati originali corrispondono ancora.',
+        ],
+    ],
+    [
+        'version' => '2.11.6',
+        'date' => '2026-12-18',
+        'title' => 'Gemini Helium nel Centro AI',
+        'changes' => [
+            'Gemini Helium compare tra i modelli solo quando Google lo rende disponibile per la chiave configurata. Il modello predefinito non cambia.',
+            'La stima dei costi di Helium usa le tariffe standard di Google.',
+        ],
+    ],
+    [
         'version' => '2.11.5',
         'date' => '2026-12-16',
         'title' => 'Titoli storici in Andamento',

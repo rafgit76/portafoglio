@@ -2583,6 +2583,10 @@ tbody tr.snapshot-row-min:hover {
 .pne-summary-heading h3 { margin: 0; color: var(--pne-accent); font-size: clamp(1rem, 1.6vw, 1.32rem); }
 .pne-summary-value { margin: 0; color: var(--pne-accent); font-size: clamp(1.65rem, 4vw, 3.45rem); font-weight: 750; font-variant-numeric: tabular-nums; line-height: 1.15; overflow-wrap: anywhere; }
 .pne-summary-note { margin: 0; color: var(--muted); font-size: .85rem; }
+.ai-report-wealth { margin-bottom: 1rem; }
+.ai-report-wealth-date { margin: 0 0 .45rem; }
+.ai-report-wealth .pne-summary { margin-top: 0; }
+.ai-report-wealth .pne-summary-value { font-size: clamp(1.55rem, 3.2vw, 2.75rem); }
 .status-pill.pne-status-provisional { background: #fff3da; color: #774600; border-color: #dfb66a; }
 .pne-summary-review {
     margin-top: .35rem;
@@ -2754,6 +2758,15 @@ tbody tr.snapshot-row-min:hover {
         border-bottom: 1px solid #d1d5db;
         padding-bottom: 0.7rem;
     }
+
+    .ai-report-wealth { break-inside: avoid; }
+    .ai-report-wealth .pne-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ai-report-wealth .pne-summary-card {
+        padding: .55rem .75rem;
+        print-color-adjust: exact;
+    }
+    .ai-report-wealth .pne-summary-value { font-size: 19pt; }
+    .ai-report-wealth + .ai-report-meta-cards .card { min-height: 0; margin-bottom: 0; }
 
     .asset-chart-grid {
         grid-template-columns: repeat(2, 1fr);

@@ -201,7 +201,7 @@ function ai_report_archive_generated(
         substr((string) ($generated['generated_at'] ?? date('c')), 0, 10)
     );
 
-    return ai_report_archive_save([
+    $record = [
         'type' => $normalizedType,
         'title' => $title,
         'custom_prompt' => $normalizedType === 'custom' ? $customPrompt : '',
@@ -224,7 +224,11 @@ function ai_report_archive_generated(
         ],
         'estimated_cost_usd' => $estimatedCost,
         'report_markdown' => (string) ($generated['report_markdown'] ?? ''),
-    ]);
+    ];
+    if ($normalizedType === 'account_general') {
+        $record['account_summary'] = ai_report_account_summary_snapshot($payload);
+    }
+    return ai_report_archive_save($record);
 }
 
 function ai_report_import_legacy_cache(): ?array
@@ -892,6 +896,48 @@ function ai_report_build_account_payload(PDO $pdo): array
     return ai_report_build_account_payload_from_rows(ai_report_account_snapshot_rows($pdo));
 }
 
+function ai_report_account_summary_snapshot(array $payload): ?array
+{
+    $rows = $payload['series'] ?? [];
+    if ($rows === []) {
+        return null;
+    }
+    $latest = $rows[array_key_last($rows)];
+    $status = (string) ($latest['pne_status'] ?? 'NON DISPONIBILE');
+    $pne = $latest['pne'] ?? null;
+    $fineco = $latest['fineco_total_assets'] ?? null;
+    return [
+        'pne' => is_numeric($pne) && in_array($status, ['VERIFICATO', 'RICOSTRUITO'], true) ? round((float) $pne, 2) : null,
+        'pne_status' => $status,
+        'fineco_total_assets' => is_numeric($fineco) ? round((float) $fineco, 2) : null,
+    ];
+}
+
+function ai_report_archived_account_summary(array $record, callable $loadRows): ?array
+{
+    if (($record['type'] ?? '') !== 'account_general') {
+        return null;
+    }
+    if (array_key_exists('account_summary', $record)) {
+        return is_array($record['account_summary']) ? $record['account_summary'] : null;
+    }
+
+    // Older reports stored only the fingerprint. Never use newer or corrected data in their place.
+    $from = (string) ($record['date_from'] ?? '');
+    $to = (string) ($record['date_to'] ?? '');
+    $hash = (string) ($record['data_hash'] ?? '');
+    if ($from === '' || $to === '' || $hash === '') {
+        return null;
+    }
+    try {
+        $rows = array_values(array_filter($loadRows(), static fn(array $row): bool => $row['snapshot_date'] >= $from && $row['snapshot_date'] <= $to));
+        $built = ai_report_build_account_payload_from_rows($rows);
+        return hash_equals($hash, $built['hash']) ? ai_report_account_summary_snapshot($built['payload']) : null;
+    } catch (RuntimeException) {
+        return null;
+    }
+}
+
 function ai_report_build_account_changes_payload(PDO $pdo): array
 {
     $rows = ai_report_account_snapshot_rows($pdo);
@@ -1172,27 +1218,25 @@ function ai_report_filter_available_models(array $models): array
 
 function ai_report_curate_models(array $models): array
 {
+    $additionalModels = ['gemini-helium', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-neon'];
     $flash = [];
-    $family4 = [];
+    $available = [];
     foreach ($models as $id) {
         if (!is_string($id)) {
             continue;
         }
         if (preg_match('/^gemini-3\.([0-9]+)-flash$/', $id)) {
             $flash[$id] = $id;
-        } elseif (in_array($id, ['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-neon'], true)) {
-            $family4[$id] = $id;
+        } elseif (in_array($id, $additionalModels, true)) {
+            $available[$id] = true;
         }
     }
     $flash = array_values($flash);
     usort($flash, static fn (string $a, string $b): int => strnatcasecmp($b, $a));
-    $result = array_slice($flash, 0, 2);
-    foreach (['gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-neon'] as $id) {
-        if (isset($family4[$id])) {
-            $result[] = $id;
-        }
-    }
-    return $result;
+    return array_merge(array_slice($flash, 0, 2), array_values(array_filter(
+        $additionalModels,
+        static fn (string $id): bool => isset($available[$id])
+    )));
 }
 
 function ai_report_validate_selected_model(mixed $model, array $options): string
@@ -1264,7 +1308,7 @@ function ai_report_list_gemini_models(string $apiKey, int $timeoutSeconds = 20, 
 function ai_report_thinking_level(array $geminiConfig, string $reportType): string
 {
     $model = (string) ($geminiConfig['model'] ?? 'gemini-3.8-flash');
-    if (!preg_match('/^gemini-(?:4(?:-|$)|3\.(?:[568](?:-|$)|7(?:-|$)|1-pro(?:-|$)))/', $model)) {
+    if ($model !== 'gemini-helium' && !preg_match('/^gemini-(?:4(?:-|$)|3\.(?:[568](?:-|$)|7(?:-|$)|1-pro(?:-|$)))/', $model)) {
         return 'auto';
     }
     $isGeneral38 = $model === 'gemini-3.8-flash' && $reportType === 'general';
@@ -2491,6 +2535,7 @@ function ai_report_estimate_cost_usd(
         'gemini-3.6-flash' => ['input' => 1.50, 'output' => 7.50],
         'gemini-3.7-flash' => ['input' => 0.75, 'output' => 3.75],
         'gemini-3.8-flash' => ['input' => 0.75, 'output' => 3.75],
+        'gemini-helium' => ['input' => 1.50, 'output' => 7.50],
         'gemini-4-hydrogen' => ['input' => 1.50, 'output' => 7.50],
         'gemini-4-neon' => ['input' => 3.00, 'output' => 15.00],
     ];

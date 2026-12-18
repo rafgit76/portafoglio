@@ -35,8 +35,9 @@ if ($period !== '' && trim((string) ($report['date_to'] ?? '')) !== '') {
     $period = 'fino al ' . (string) $report['date_to'];
 }
 
-include __DIR__ . '/partials/header.php';
 $reportType = ai_report_type_class((string) ($report['type'] ?? 'general'));
+$accountSummary = ai_report_archived_account_summary($report, static fn(): array => ai_report_account_snapshot_rows(db()));
+include __DIR__ . '/partials/header.php';
 ?>
 <section class="panel ai-report-view-head">
     <div class="panel-head">
@@ -51,6 +52,34 @@ $reportType = ai_report_type_class((string) ($report['type'] ?? 'general'));
         </div>
     </div>
 </section>
+
+<?php if ($accountSummary !== null):
+    $pne = $accountSummary['pne'] ?? null;
+    $pneStatus = $accountSummary['pne_status'] ?? 'NON DISPONIBILE';
+    $pneVerified = $pne !== null && $pneStatus === 'VERIFICATO';
+    $wealthMoney = static fn(?float $value): string => $value === null ? 'N/D' : 'EUR ' . ai_report_format_number_it($value);
+?>
+    <section class="ai-report-wealth" aria-label="Patrimonio alla fine del periodo">
+        <p class="tiny-note ai-report-wealth-date">Snapshot finale del <?= e(ai_report_format_date_it((string) $report['date_to'])) ?></p>
+        <div class="pne-summary">
+            <article class="pne-summary-card">
+                <header class="pne-summary-heading">
+                    <h3>Patrimonio netto economico</h3>
+                    <span class="status-pill<?= $pneVerified ? ' status-pill-success' : '' ?>"><?= e($pneStatus) ?></span>
+                </header>
+                <p class="pne-summary-value"><?= e($wealthMoney($pne)) ?></p>
+                <p class="pne-summary-note"><?= $pne === null ? 'PNE non disponibile per questo snapshot.' : 'Al netto del fido accordato incluso nel totale Fineco.' ?></p>
+            </article>
+            <article class="pne-summary-card pne-summary-fineco">
+                <header class="pne-summary-heading"><h3>Patrimonio Fineco</h3></header>
+                <p class="pne-summary-value"><?= e($wealthMoney($accountSummary['fineco_total_assets'] ?? null)) ?></p>
+                <p class="pne-summary-note">Totale riportato da Fineco. Pu&ograve; includere il fido accordato.</p>
+            </article>
+        </div>
+    </section>
+<?php elseif ($reportType === 'account_general'): ?>
+    <p class="tiny-note">Il riepilogo non &egrave; disponibile per questo report archiviato. Il testo originale resta consultabile.</p>
+<?php endif; ?>
 
 <?php if ($reportType === 'custom' && trim((string) ($report['custom_prompt'] ?? '')) !== ''): ?>
     <section class="panel ai-request-panel">

@@ -20,6 +20,7 @@ $assert($close(ai_report_estimate_cost_usd('gemini-3.7-flash', 15000, 2000, 3000
 $assert($close(ai_report_estimate_cost_usd('gemini-3.5-flash-lite', 1000000, 1000000), 2.80), 'tariffe storiche Flash Lite invariate');
 $assert(ai_report_estimate_cost_usd('unknown-model', 1000, 1000) === null, 'modello sconosciuto senza costo inventato');
 $assert($close(ai_report_estimate_cost_usd('gemini-4-hydrogen', 1000000, 1000000), 9.00), 'tariffe Hydrogen input e output');
+$assert($close(ai_report_estimate_cost_usd('gemini-helium', 1000000, 500000, 500000), 9.00), 'tariffa standard Helium, inclusi token di ragionamento');
 $assert($close(ai_report_estimate_cost_usd('gemini-4-neon', 1000000, 1000000, 1000000), 33.00), 'tariffe Neon input output e ragionamento');
 $assert($close(ai_report_estimate_cost_usd('gemini-3.8-flash', 1000000, 1000000, 0, '2026-12-31'), 4.50), '3.8 listino promozionale');
 $assert($close(ai_report_estimate_cost_usd('gemini-3.8-flash', 1000000, 1000000, 0, '2027-01-01'), 9.00), '3.8 listino alla scadenza');
@@ -28,6 +29,7 @@ $assert($close(ai_report_estimate_cost_usd('gemini-4-argon', 1000000, 1000000, 0
 $available = ai_report_filter_available_models([
     ['name' => 'models/gemini-4-hydrogen', 'supportedGenerationMethods' => ['generateContent']],
     ['name' => 'models/gemini-3.8-flash', 'supportedGenerationMethods' => ['generateContent']],
+    ['name' => 'models/gemini-helium', 'supportedGenerationMethods' => ['generateContent']],
     ['name' => 'models/gemini-4-hydrogen', 'supportedGenerationMethods' => ['generateContent']],
     ['name' => 'models/gemini-3.8-flash-tts', 'supportedGenerationMethods' => ['generateContent']],
     ['name' => 'models/gemini-image', 'supportedGenerationMethods' => ['generateContent']],
@@ -35,13 +37,16 @@ $available = ai_report_filter_available_models([
     ['name' => 'models/gemini-evil/other', 'supportedGenerationMethods' => ['generateContent']],
     ['name' => 'models/gemini-bad', 'supportedGenerationMethods' => 'generateContent'],
 ]);
-$assert($available === ['gemini-3.8-flash', 'gemini-4-hydrogen'], 'elenco modelli filtrato, ordinato e senza duplicati');
+$assert($available === ['gemini-3.8-flash', 'gemini-helium', 'gemini-4-hydrogen'], 'elenco modelli filtrato, ordinato e senza duplicati');
 $curated = ai_report_curate_models([
     'gemini-3.7-flash', 'gemini-3.8-flash', 'gemini-3.10-flash',
     'gemini-3.11-flash-preview', 'gemini-3.8-flash-lite', 'gemini-3.8-omni',
-    'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon',
+    'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon', 'gemini-helium', 'gemini-4-helium',
 ]);
-$assert($curated === ['gemini-3.10-flash', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-neon'], 'solo due Flash stabili piu recenti, Hydrogen, Argon e Neon');
+$assert($curated === ['gemini-3.10-flash', 'gemini-3.8-flash', 'gemini-helium', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-neon'], 'solo due Flash stabili e modelli aggiuntivi con ID esatto');
+$assert(ai_report_filter_available_models([['name' => 'models/gemini-helium', 'supportedGenerationMethods' => ['countTokens']]]) === [], 'Helium senza generazione non ammesso');
+$assert(ai_report_validate_selected_model('gemini-helium', $available) === 'gemini-helium', 'Helium annunciato dall API puo essere selezionato');
+$assert(ai_report_curate_models(['gemini-4-hydrogen']) === ['gemini-4-hydrogen'], 'Helium non aggiunto automaticamente se assente');
 $assert(ai_report_filter_available_models([['name' => 'models/gemini-4-neon', 'supportedGenerationMethods' => ['generateContent']]]) === ['gemini-4-neon'], 'Neon restituito da Google ammesso nel menu');
 $assert(ai_report_filter_available_models([['name' => 'models/gemini-4-neon', 'supportedGenerationMethods' => ['countTokens']]]) === [], 'Neon senza generazione non ammesso');
 $assert(ai_report_curate_models(['gemini-4-carbon', 'gemini-omni', 'gemini-3.8-flash-tts']) === [], 'modelli esclusi anche da sessioni precedenti');
@@ -199,6 +204,9 @@ $hydrogenSettings = array_replace($settings, ['model' => 'gemini-4-hydrogen']);
 $assert(ai_report_resolve_thinking_level($hydrogenSettings, 'general', 'low') === 'low', 'Hydrogen Low scelto per singolo report');
 $assert(ai_report_resolve_thinking_level(array_replace($settings, ['model' => 'gemini-4-neon']), 'general', 'high') === 'high', 'Neon usa i livelli esistenti');
 $assert(ai_report_resolve_thinking_level($hydrogenSettings, 'general', '') === 'medium', 'scelta predefinita Hydrogen invariata');
+$heliumSettings = array_replace($settings, ['model' => 'gemini-helium']);
+$assert(ai_report_resolve_thinking_level($heliumSettings, 'general', '') === 'medium', 'Helium rispetta il livello predefinito dell app');
+$assert(ai_report_resolve_thinking_level($heliumSettings, 'account_general', 'low') === 'low', 'Helium accetta Low per singolo report');
 $assert(ai_report_resolve_thinking_level($settings, 'general', '') === 'low', 'scelta predefinita 3.8 generale resta Low');
 $assert(ai_report_resolve_thinking_level($settings, 'changes', 'high') === 'high', 'High scelto esplicitamente');
 foreach ([['low'], 'xhigh', 'invalid'] as $invalidLevel) {
