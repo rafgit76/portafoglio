@@ -247,7 +247,7 @@ include __DIR__ . '/partials/header.php';
 <section class="panel">
     <h3>Dettaglio per titolo (A: <?= e($metaA['snapshot_date']) ?> vs B: <?= e($metaB['snapshot_date']) ?>)</h3>
     <?php if ($onlyChanges): ?>
-        <p style="margin-top: 0; color: #6b7280;">Filtro attivo: vengono mostrate solo le righe con Delta Quantita o Delta Valore diversi da zero.</p>
+        <p style="margin-top: 0; color: var(--muted);">Filtro attivo: vengono mostrate solo le righe con Delta Quantita o Delta Valore diversi da zero.</p>
     <?php endif; ?>
     <table>
         <thead>

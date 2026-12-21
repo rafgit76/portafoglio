@@ -13,6 +13,7 @@ $privacyUnlockSeconds = privacy_config()['unlock_seconds'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= e($pageTitle ?? 'Portfolio') ?></title>
+    <script src="<?= e(app_base_path()) ?>/assets/theme.js?v=<?= filemtime(__DIR__ . '/../assets/theme.js') ?>"></script>
     <link rel="stylesheet" href="<?= e(app_base_path()) ?>/assets/style.css?v=<?= e($styleVersion) ?>">
 </head>
 <body>
@@ -39,6 +40,15 @@ $privacyUnlockSeconds = privacy_config()['unlock_seconds'];
                 <a class="privacy-nav-control" href="<?= e(app_base_path()) ?>/index.php?unlock=1#privacy-unlock">Sblocca</a>
             <?php endif; ?>
         </nav>
+        <button type="button" class="theme-toggle" aria-label="Tema scuro" aria-pressed="false" hidden>
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"/>
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+            </svg>
+            <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.8 14.1A9 9 0 0 1 9.9 3.2a9 9 0 1 0 10.9 10.9Z"/>
+            </svg>
+        </button>
     </div>
 </header>
 <?php if ($privacyUnlocked): ?>

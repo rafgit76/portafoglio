@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.12.0',
+        'date' => '2026-12-21',
+        'title' => 'Tema scuro opzionale',
+        'changes' => [
+            'Il selettore con sole e luna cambia il tema senza ricaricare la pagina. Il browser ricorda la scelta anche dopo il blocco del portafoglio.',
+            'Il tema scuro usa sfondi blu, accenti azzurri e gialli e colori dedicati per grafici e tabelle. Le stampe restano chiare.',
+        ],
+    ],
+    [
         'version' => '2.11.7',
         'date' => '2026-12-18',
         'title' => 'Riepilogo patrimoniale nel PDF',

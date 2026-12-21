@@ -45,8 +45,8 @@ body {
 }
 
 .topbar-inner {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
     align-items: center;
     gap: 1rem;
     padding: 0.9rem 0;
@@ -108,6 +108,53 @@ body {
     background: #eaf6f4;
     color: var(--primary-strong);
     filter: none;
+}
+
+.theme-toggle {
+    display: flex;
+    padding: 3px;
+    background: var(--surface-strong);
+    border: 1px solid var(--line);
+    border-radius: 2rem;
+    color: var(--muted);
+}
+
+.theme-toggle[hidden] {
+    display: none;
+}
+
+.theme-toggle svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+    border-radius: 50%;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.9;
+    fill: none;
+}
+
+.theme-toggle[aria-pressed="false"] .theme-sun,
+.theme-toggle[aria-pressed="true"] .theme-moon {
+    background: var(--primary);
+    color: var(--on-primary, white);
+}
+
+.theme-toggle:hover {
+    border-color: var(--primary);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--primary-strong);
+    outline-offset: 3px;
+}
+
+@media (max-width: 380px) {
+    .topbar-inner .brand {
+        font-size: 1.1rem;
+        white-space: normal;
+    }
 }
 
 main.container {
@@ -603,7 +650,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 button,
 .btn {
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary, #ffffff);
     border-color: transparent;
     text-decoration: none;
     display: inline-block;
@@ -1018,17 +1065,29 @@ button:hover,
     }
 }
 
-@media (max-width: 600px) {
+@media (min-width: 1101px) and (max-width: 1360px) {
+    .topbar-inner { gap: .6rem; }
+    .menu { gap: .12rem; }
+    .menu a { font-size: .91rem; padding-inline: .33rem; }
+}
+
+@media (max-width: 1100px) {
     .topbar-inner {
-        align-items: flex-start;
-        flex-direction: column;
+        grid-template-columns: 1fr auto;
+        gap: 0.6rem;
+        padding: 0.6rem 0;
     }
 
     .menu {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-content: flex-start;
         width: 100%;
         gap: 0.35rem;
     }
+}
 
+@media (max-width: 600px) {
     .menu a,
     .menu .privacy-nav-control {
         padding: 0.3rem 0.46rem;
@@ -1754,7 +1813,7 @@ tbody tr.snapshot-row-min:hover {
     border: 1px solid var(--primary);
     border-radius: 6px;
     background: var(--primary);
-    color: #ffffff;
+    color: var(--on-primary, #ffffff);
     cursor: pointer;
     font-weight: 700;
     list-style: none;
@@ -2964,13 +3023,20 @@ tbody tr.snapshot-row-min:hover {
 }
 
 .cell-max-hit {
-    background: #dff6e7 !important;
-    box-shadow: inset 0 0 0 2px #3cb66a;
+    background: #dff6e7;
+    border: 2px solid #3cb66a;
+    color: #0d5f31;
 }
 
-.cell-max-hit,
-.cell-max-hit .cell-main-value {
-    color: #0d5f31 !important;
+.cell-min-hit {
+    background: #ffe7ea;
+    border: 2px solid #d35568;
+    color: #972036;
+}
+
+.cell-max-hit .cell-main-value,
+.cell-min-hit .cell-main-value {
+    color: inherit;
 }
 
 .andamento-heading-cell {
@@ -2992,7 +3058,7 @@ tbody tr.snapshot-row-min:hover {
     padding: 0.28rem 0.22rem 0.12rem;
 }
 
-.asset-group-end {
+.asset-group-end:not(.cell-max-hit, .cell-min-hit) {
     border-right: 3px solid rgba(255, 255, 255, 0.16);
 }
 
@@ -3615,5 +3681,170 @@ tbody tr.snapshot-row-min:hover {
     .cell-min-hit {
         print-color-adjust: exact;
         -webkit-print-color-adjust: exact;
+    }
+}
+
+/* La stampa e gli export mantengono la palette chiara. */
+@media screen {
+    :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #071321;
+        --surface: #102238;
+        --surface-soft: #142b44;
+        --surface-strong: #1b3551;
+        --line: #2c4662;
+        --text: #dce8f6;
+        --muted: #a7bdd3;
+        --title: #f5f9ff;
+        --primary: #ffda44;
+        --on-primary: #09203c;
+        --primary-strong: #77d5ff;
+        --accent: #70bdff;
+        --ok: #54e2b2;
+        --bad: #ff8e9e;
+        --shadow: 0 5px 16px rgb(0 6 16 / 18%);
+        --blue-soft: #123759;
+        --blue-edge: #296593;
+        --green-soft: #0d3838;
+        --green-edge: #237361;
+        --red-soft: #422437;
+        --red-edge: #8d4258;
+        --gold-soft: #3c3323;
+        --gold-edge: #85642b;
+    }
+
+    [data-theme="dark"] a.btn:not(.export-btn) {
+        padding: .55rem .8rem;
+        border-radius: 8px;
+    }
+
+    [data-theme="dark"] .btn-secondary.btn-sm {
+        border-radius: 6px;
+        text-decoration: none;
+    }
+
+    [data-theme="dark"] .topbar {
+        background: rgb(9 29 52 / 97%);
+        border-bottom-color: #235687;
+    }
+
+    [data-theme="dark"] .brand {
+        color: var(--title);
+        border-inline-start: 4px solid var(--primary);
+        padding-inline-start: .55rem;
+    }
+
+    [data-theme="dark"] a:not([class]) { color: var(--accent); }
+    [data-theme="dark"] :focus-visible { outline-color: var(--primary); }
+    [data-theme="dark"] :is(.menu a, th, label, .checkbox-inline, .chart-card h3, .period-btn,
+        .runtime-chip, .andamento-heading-link, .pne-diagnostics, .ai-generation-progress-meta) {
+        color: var(--text);
+    }
+
+    [data-theme="dark"] .ai-inline-confirm[open] summary,
+    [data-theme="dark"] :is(.menu .privacy-nav-control, .home-privacy-state.is-locked,
+        .privacy-unlock-form, .source-chip, .ai-status-scheduled,
+        .earnings-badge, .status-pill, .account-imported-dossiers, .ai-generation-progress) {
+        color: var(--text);
+        background: var(--surface-soft);
+        border-color: var(--line);
+    }
+
+    [data-theme="dark"] .menu a:hover,
+    [data-theme="dark"] .menu .privacy-nav-control:hover,
+    [data-theme="dark"] :is(.btn-secondary, .period-btn.active, .runtime-link:hover,
+        .earnings-badge.is-estimated, .earnings-badge.is-scheduled,
+        .ai-type-custom, .ai-type-account_general, .changelog-release-current, .transfer-preview) {
+        background: var(--blue-soft);
+        border-color: var(--blue-edge);
+        color: var(--primary-strong);
+    }
+
+    [data-theme="dark"] :is(.home-kicker, .home-action-index, .period-btn.active) { color: var(--primary); }
+    [data-theme="dark"] :is(.home-action:hover, .upload-confirmation) { border-color: var(--accent); }
+    [data-theme="dark"] .is-locked .home-privacy-symbol { background: var(--accent); }
+    [data-theme="dark"] .is-locked .home-privacy-symbol::before { border-color: var(--accent); }
+    [data-theme="dark"] :is(.runtime-chip.runtime-link, .ai-open-link, .andamento-heading-link:hover) { color: var(--accent); }
+    [data-theme="dark"] .andamento-heading-metric { color: var(--muted); }
+
+    [data-theme="dark"] :is(input, select, textarea, .ai-prompt-block pre) {
+        background: #0a1a2e;
+        color: var(--text);
+        border-color: #476380;
+    }
+
+    [data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator { filter: none; }
+    [data-theme="dark"] :is(input, textarea)::placeholder { color: var(--muted); }
+
+    [data-theme="dark"] :is(.chart-wrap, .period-btn:not(.active), .andamento-table .sticky-col, .ai-archive-delete form,
+        .ai-generation-dialog, .earnings-stat-grid, .earnings-impact-grid) {
+        background: var(--surface);
+        border-color: var(--line);
+    }
+
+    [data-theme="dark"] :is(tbody tr:hover, .sortable:hover, .lombard-progress) { background: var(--surface-strong); }
+    [data-theme="dark"] :is(.ai-inline-confirm-body, .ai-empty-state, .earnings-empty, .earnings-impact-pending) {
+        border-color: var(--line);
+    }
+
+    [data-theme="dark"] :is(.home-hero, .account-hero, .earnings-hero, .pne-hero) {
+        background: linear-gradient(115deg, #12355b, var(--surface) 70%);
+    }
+
+    [data-theme="dark"] :is(.account-dossier-card, .account-reconciliation, .account-credit-summary,
+        .lombard-control-form, .empty-inline, .credit-profile-metrics > div, .credit-profile-relations > div,
+        .compact-stats .stat-card, .pne-credit-strip) {
+        background: var(--surface-soft);
+    }
+
+    [data-theme="dark"] .pne-summary-card {
+        --pne-accent: var(--ok);
+        --pne-edge: #28c6a2;
+        --pne-tint: #0e373c;
+    }
+
+    [data-theme="dark"] .pne-summary-fineco {
+        --pne-accent: var(--primary-strong);
+        --pne-edge: #31abff;
+        --pne-tint: #103960;
+    }
+
+    [data-theme="dark"] .pne-deltas div { border-color: var(--blue-edge); }
+    [data-theme="dark"] .pne-credit-strip progress { accent-color: var(--accent); }
+    [data-theme="dark"] .pne-period-active { box-shadow: inset 0 -2px var(--primary); }
+
+    [data-theme="dark"] :is(.flash-success, .home-privacy-state.is-unlocked, .snapshot-extreme-max,
+        .ai-status-ready, .ai-type-general, .ai-type-changes, .status-pill-success,
+        .earnings-badge.is-confirmed, .earnings-badge.is-analyzed, .export-btn-excel, .cell-max-hit) {
+        color: var(--ok);
+        background: var(--green-soft);
+        border-color: var(--green-edge);
+    }
+
+    [data-theme="dark"] :is(.privacy-lockout-message, .flash-error, .btn-danger, .ai-delete-dialog .btn-danger,
+        .ai-archive-delete .btn-danger, .snapshot-extreme-min, .ai-status-error, .status-pill-error,
+        .earnings-danger-zone, .export-btn-pdf, .transfer-preview-error, .cell-min-hit) {
+        color: var(--bad);
+        background: var(--red-soft);
+        border-color: var(--red-edge);
+    }
+
+    [data-theme="dark"] .ai-archive-delete summary { color: var(--bad); }
+    [data-theme="dark"] .snapshot-row-max { background: var(--green-soft); }
+    [data-theme="dark"] .snapshot-row-min { background: var(--red-soft); }
+    [data-theme="dark"] :is(.export-btn-excel:hover, tr.snapshot-row-max:hover) { background: #155047; }
+    [data-theme="dark"] :is(.export-btn-pdf:hover, .btn-danger:hover, tr.snapshot-row-min:hover) { background: #5b2b41; }
+
+    [data-theme="dark"] :is(.status-pill.pne-status-provisional, .pne-summary-review, .warning-note,
+        .earnings-badge.is-published, .account-reconciliation-warning, .ai-type-account_changes) {
+        color: #ffdc84;
+        background: var(--gold-soft);
+        border-color: var(--gold-edge);
+    }
+
+    [data-theme="dark"] :is(.ai-type-weekly_changes, .ai-type-account_weekly_changes) {
+        color: #d5bdff;
+        background: #32294d;
+        border-color: #65518d;
     }
 }

@@ -367,10 +367,6 @@ include __DIR__ . '/partials/header.php';
                                 $isMinPnl = $value !== null
                                     && $minPnlByAsset[$assetId] !== null
                                     && abs((float) $value['unrealized_pnl'] - (float) $minPnlByAsset[$assetId]) < 0.00001;
-                                $maxCellInlineStyle = 'background:#dff6e7 !important; border:2px solid #3cb66a !important; color:#0d5f31 !important;';
-                                $minCellInlineStyle = 'background:#ffe7ea !important; border:2px solid #d35568 !important; color:#972036 !important;';
-                                $marketCellStyle = $isMaxMarket ? $maxCellInlineStyle : (($isMinMarket && !$isMaxMarket) ? $minCellInlineStyle : '');
-                                $pnlCellStyle = $isMaxPnl ? $maxCellInlineStyle : (($isMinPnl && !$isMaxPnl) ? $minCellInlineStyle : '');
                                 $pnlTooltip = '';
                                 if ($value !== null && $maxPnlByAsset[$assetId] !== null) {
                                     $currentPnl = (float) $value['unrealized_pnl'];
@@ -404,24 +400,22 @@ include __DIR__ . '/partials/header.php';
                                 <td
                                     class="mono-cell<?= $isMaxMarket ? ' cell-max-hit' : '' ?><?= (!$isMaxMarket && $isMinMarket) ? ' cell-min-hit' : '' ?>"
                                     data-sort-value="<?= $value === null ? '' : e(number_format((float) $value['market_value'], 8, '.', '')) ?>"
-                                    <?= $marketCellStyle !== '' ? 'style="' . e($marketCellStyle) . '"' : '' ?>
                                 >
                                     <?php if ($value === null): ?>
                                         -
                                     <?php else: ?>
-                                        <div class="cell-main-value"<?= $marketCellStyle !== '' ? ' style="color:inherit !important;"' : '' ?>><?= number_format((float) $value['market_value'], 2, ',', '.') ?></div>
+                                        <div class="cell-main-value"><?= number_format((float) $value['market_value'], 2, ',', '.') ?></div>
                                     <?php endif; ?>
                                 </td>
                                 <td
                                     class="mono-cell mono-cell-pl asset-group-end<?= $isMaxPnl ? ' cell-max-hit' : '' ?><?= (!$isMaxPnl && $isMinPnl) ? ' cell-min-hit' : '' ?>"
                                     data-sort-value="<?= $value === null ? '' : e(number_format((float) $value['unrealized_pnl'], 8, '.', '')) ?>"
-                                    <?= $pnlCellStyle !== '' ? 'style="' . e($pnlCellStyle) . '"' : '' ?>
                                     <?= $pnlTooltip !== '' ? 'title="' . e($pnlTooltip) . '"' : '' ?>
                                 >
                                     <?php if ($value === null): ?>
                                         -
                                     <?php else: ?>
-                                        <div class="cell-main-value"<?= $pnlCellStyle !== '' ? ' style="color:inherit !important;"' : '' ?>><?= number_format((float) $value['unrealized_pnl'], 2, ',', '.') ?></div>
+                                        <div class="cell-main-value"><?= number_format((float) $value['unrealized_pnl'], 2, ',', '.') ?></div>
                                     <?php endif; ?>
                                 </td>
                             <?php endforeach; ?>

@@ -2,9 +2,15 @@
 
 App PHP 8.4 ready per Aruba Linux, pensata per importare direttamente gli export Fineco (`.xls` e `.xlsx`) e visualizzare lo storico del portafoglio.
 
-Versione del codice: `2.11.7`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
+Versione del codice: `2.12.0`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
 
 Il PNE usa soltanto lo snapshot storico della data: sottrae il fido accordato incluso nei totali Fineco, non quello ancora disponibile. I calcoli non validati restano fuori da delta, grafici ed estremi PNE. Il netto rettificato precedente resta nei dettagli e negli export. Nessuna migrazione per la 2.11.0. Vedi [metodo e collaudo](docs/patrimonio-netto-economico-2.11.0.md).
+
+## Tema chiaro e scuro
+
+Usa il selettore con sole e luna nella barra in alto, anche a portafoglio bloccato. Il tema iniziale è chiaro. La preferenza resta nel browser e si sincronizza tra le schede dello stesso sito. Se la memoria locale è bloccata, la scelta vale solo per la pagina aperta. Le stampe mantengono lo sfondo chiaro. Nessuna migrazione o modifica alla configurazione.
+
+Test con dati sintetici e Playwright tramite `node tests/theme_ui_test.cjs` (PHP con PDO SQLite, `PHP_BIN` e `BROWSER_BIN` come per gli altri test UI).
 
 ## Andamento e storico quantita
 
