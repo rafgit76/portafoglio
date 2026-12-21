@@ -2,9 +2,22 @@
 
 App PHP 8.4 ready per Aruba Linux, pensata per importare direttamente gli export Fineco (`.xls` e `.xlsx`) e visualizzare lo storico del portafoglio.
 
-Versione del codice: `2.12.0`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
+Versione del codice: `2.12.1`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
 
 Il PNE usa soltanto lo snapshot storico della data: sottrae il fido accordato incluso nei totali Fineco, non quello ancora disponibile. I calcoli non validati restano fuori da delta, grafici ed estremi PNE. Il netto rettificato precedente resta nei dettagli e negli export. Nessuna migrazione per la 2.11.0. Vedi [metodo e collaudo](docs/patrimonio-netto-economico-2.11.0.md).
+
+## Diagnostica facoltativa del Cron Aruba
+
+Nel pannello **Processi Cron** scegli **PHP** e inserisci `apps/portafoglio/lib/cron_migrations.php` dopo il prefisso `./`. Per una prova basta una sola esecuzione. Puoi disattivare il Cron dopo la verifica.
+
+Lo script accetta solo PHP CLI e usa la configurazione dell’app. Prima della connessione confronta il nome del database con l’impronta prevista per questa installazione. Verifica poi il database selezionato e il permesso di lettura su `pf_snapshots` con `LIMIT 0`. Non esegue migrazioni e non verifica i permessi di scrittura.
+
+Dal File Manager consulta `storage/cron_diagnostic.json` nella cartella dell’app. Ogni esecuzione sostituisce il file con l’ora UTC, la versione PHP, la disponibilità di PDO MySQL e l’esito. Controlla la data per evitare di leggere un esito precedente.
+
+- `OK` indica che tutti i controlli sono riusciti (codice di uscita 0).
+- `PHP_VERSION`, `PDO_MYSQL` o `CONFIG` indicano un problema con PHP 8.4 o successivo della serie 8, il driver o la configurazione.
+- `DB_TARGET`, `DB_CONNECT` e `DB_SELECT` identificano rispettivamente l’archivio, la connessione o la lettura da verificare.
+- `STORAGE` compare solo nell’output del Cron se il file non può essere aggiornato. In caso di errore il codice di uscita è 1.
 
 ## Tema chiaro e scuro
 

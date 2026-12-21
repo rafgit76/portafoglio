@@ -2,6 +2,14 @@
 
 return [
     [
+        'version' => '2.12.1',
+        'date' => '2026-12-21',
+        'title' => 'Diagnostica del Cron su Aruba',
+        'changes' => [
+            'Il controllo facoltativo verifica PHP, il driver MySQL e l’accesso in lettura al database. Nessuna migrazione o modifica ai dati.',
+        ],
+    ],
+    [
         'version' => '2.12.0',
         'date' => '2026-12-21',
         'title' => 'Tema scuro opzionale',
