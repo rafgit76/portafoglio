@@ -1,0 +1,64 @@
+name: Pubblica su Aruba
+on:
+  workflow_dispatch:
+    inputs:
+      conferma:
+        description: "ANTEPRIMA per il confronto, PUBBLICA seguito da spazio e versione per aggiornare"
+        required: true
+        default: ANTEPRIMA
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portafoglio-aruba
+  cancel-in-progress: false
+
+jobs:
+  aruba:
+    if: github.ref == 'refs/heads/main' && github.repository == 'rafgit76/portafoglio'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Controlla versione, sintassi e piano locale
+        env:
+          CONFIRM: ${{ inputs.conferma }}
+        run: |
+          set -euo pipefail
+          [[ "$CONFIRM" == ANTEPRIMA || "$CONFIRM" == "PUBBLICA $(cat VERSION)" ]]
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          node --check assets/theme.js
+          python3 -m unittest discover -s tests -p test_aruba.py
+
+      - name: Confronta via FTPS e prepara il backup
+        env:
+          ARUBA_FTP_USERNAME: ${{ secrets.ARUBA_FTP_USERNAME }}
+          ARUBA_FTP_PASSWORD: ${{ secrets.ARUBA_FTP_PASSWORD }}
+        run: python3 deploy/aruba.py prepare
+
+      - name: Conserva il backup verificato prima di qualsiasi scrittura
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: aruba-before-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aruba-backup/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Verifica che main sia ancora alla revisione selezionata
+        if: inputs.conferma != 'ANTEPRIMA'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+
+      - name: Pubblica e verifica i file e la home
+        if: inputs.conferma != 'ANTEPRIMA'
+        env:
+          CONFIRM: ${{ inputs.conferma }}
+          ARUBA_FTP_USERNAME: ${{ secrets.ARUBA_FTP_USERNAME }}
+          ARUBA_FTP_PASSWORD: ${{ secrets.ARUBA_FTP_PASSWORD }}
+        run: python3 deploy/aruba.py publish
