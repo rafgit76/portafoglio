@@ -90,3 +90,16 @@ Il test dell'adapter simula disconnessioni, download parziali, permessi negati, 
 `tests/deploy_ftps_test.py --winscp <cartella-WinSCP>` avvia un server TLS esclusivamente su `127.0.0.1` e usa un certificato temporaneo con fingerprint esatta, senza aggiungerlo ai certificati Windows. Richiede Python, `pyftpdlib==2.0.1` e `pyOpenSSL==25.1.0`; dipendenze di test esterne all'app. Simula la rinomina POSIX su Windows. Verifica il vero adapter WinSCP per file nuovi/esistenti, backup, hash e preservazione di storage/config privato. Non autentica o modifica Aruba.
 
 Riferimenti: [WinSCP PowerShell](https://winscp.net/eng/docs/library_powershell), [credenziali DPAPI](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/export-clixml), [configurazione FTP/FTPS Aruba](https://guide.aruba.it/hosting-e-domini/hosting/gestione-strumenti-hosting/pubblicazione-gestione-sito/configurazione-client-ftp-pubblicazione-ftp-ftps).
+
+## Pubblicazione su Aruba con GitHub Actions
+
+Per aggiornare il codice dell'installazione esistente, apri **Actions → Pubblica su Aruba → Run workflow** e scegli `main`. Il workflow usa i repository secrets `ARUBA_FTP_USERNAME` e `ARUBA_FTP_PASSWORD` solo nei due passaggi FTPS. Non inserire mai le credenziali tra gli input. Un push da solo non avvia il deploy.
+
+- Lascia `ANTEPRIMA` per confrontare i file in sola lettura.
+- Per attivare la versione del file VERSION inserisci `PUBBLICA 2.12.0` (sostituisci il numero per le prossime versioni). Ogni esecuzione ripete il confronto, salva il backup prima di scrivere e verifica che la revisione scelta sia ancora in testa a main.
+- Il programma confronta HEAD con la precedente modifica di VERSION sulla storia principale. Serve una versione distinta per ogni rilascio. Il piano comprende solo le differenze applicative consentite. Modifiche SQL, dipendenze, rimozioni e percorsi non previsti richiedono una verifica separata. Il controllo remoto confronta nomi, versioni e revisioni dei pacchetti Composer con il lockfile.
+- La cartella è fissa su `/www.raffimac.it/apps/portafoglio`. La connessione usa FTPS esplicito, modalità passiva e verifica TLS. Se Aruba limita gli IP di accesso FTP, occorre un runner autorizzato. Mantieni i filtri di sicurezza.
+- Il repository è pubblico. Il backup `aruba-before-…` contiene il piano e solo copie dei file sostituiti già presenti nel commit pubblico di partenza, con eventuali terminatori Windows. Dati diversi bloccano la procedura. La conservazione prevista è di 30 giorni. Configurazione privata e storage restano esclusi.
+- Non usare il sito durante l'attivazione. I file temporanei vengono verificati, rinominati e riletti singolarmente, con VERSION per ultima. La verifica HTTPS finale controlla versione e home. Se l'operazione fallisce dopo una rinomina, verifica il registro del job e il backup prima di procedere. Le stesse precauzioni di recupero della procedura Windows valgono anche qui.
+
+I controlli offline si avviano dalla radice con `python3 -m unittest discover -s tests -p test_aruba.py`. Il workflow usa la libreria standard Python e le azioni ufficiali di checkout e archiviazione fissate a revisioni specifiche.
