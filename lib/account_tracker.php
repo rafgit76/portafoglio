@@ -282,6 +282,68 @@ function account_tracker_recalculate_snapshot(PDO $pdo, int $snapshotId): array
     ];
 }
 
+function account_tracker_delete_lombard_snapshot(PDO $pdo, int $snapshotId): ?array
+{
+    $pdo->beginTransaction();
+    try {
+        // Use the same parent row that the dossier importer locks before writing positions.
+        $lock = $pdo->prepare('SELECT id FROM pf_snapshots WHERE id = :id FOR UPDATE');
+        $lock->execute([':id' => $snapshotId]);
+        if (!$lock->fetchColumn()) {
+            $pdo->rollBack();
+            return null;
+        }
+
+        $count = $pdo->prepare(
+            "SELECT COUNT(*) AS total, COUNT(CASE WHEN d.dossier_type = 'CREDIT_LOMBARD' THEN 1 END) AS lombard
+             FROM pf_snapshot_positions p JOIN pf_dossiers d ON d.id = p.dossier_id
+             WHERE p.snapshot_id = :id"
+        );
+        $count->execute([':id' => $snapshotId]);
+        $counts = $count->fetch();
+        $lombardCount = (int) $counts['lombard'];
+        if ($lombardCount === 0) {
+            $pdo->rollBack();
+            return null;
+        }
+
+        $deleteSnapshot = $lombardCount === (int) $counts['total'];
+        if ($deleteSnapshot) {
+            // An empty snapshot would introduce a day with zero value in the portfolio history.
+            $pdo->prepare('DELETE FROM pf_snapshots WHERE id = :id')->execute([':id' => $snapshotId]);
+        } else {
+            $revisionId = account_tracker_backup_snapshot($pdo, $snapshotId, 'DOSSIER_DELETE', [
+                'dossier_type' => 'CREDIT_LOMBARD',
+                'positions_removed' => $lombardCount,
+            ]);
+            // Withdraw automatic proposals whose supporting position is being deleted.
+            $pdo->prepare(
+                "DELETE t FROM pf_internal_transfers t
+                 JOIN pf_snapshot_positions p ON p.asset_id = t.asset_id
+                     AND ((p.snapshot_id = t.source_snapshot_id AND p.dossier_id = t.source_dossier_id)
+                       OR (p.snapshot_id = t.target_snapshot_id AND p.dossier_id = t.target_dossier_id))
+                 JOIN pf_dossiers d ON d.id = p.dossier_id
+                 WHERE p.snapshot_id = :id AND d.dossier_type = 'CREDIT_LOMBARD'
+                   AND t.status = 'PENDING' AND t.source_type = 'AUTO'"
+            )->execute([':id' => $snapshotId]);
+            $pdo->prepare(
+                "DELETE p FROM pf_snapshot_positions p JOIN pf_dossiers d ON d.id = p.dossier_id
+                 WHERE p.snapshot_id = :id AND d.dossier_type = 'CREDIT_LOMBARD'"
+            )->execute([':id' => $snapshotId]);
+            account_tracker_recalculate_snapshot($pdo, $snapshotId);
+            account_tracker_finalize_snapshot_backup($pdo, $revisionId, $snapshotId);
+        }
+        $pdo->commit();
+
+        return ['positions_removed' => $lombardCount, 'snapshot_removed' => $deleteSnapshot];
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $error;
+    }
+}
+
 function account_tracker_snapshot_dossier_totals(PDO $pdo, int $snapshotId): array
 {
     if (!account_tracker_schema_ready($pdo)) {

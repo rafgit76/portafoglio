@@ -24,8 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
         redirect('/snapshots.php');
     }
 
-    $snapshotId = (int) ($_POST['snapshot_id'] ?? 0);
-    if ($snapshotId <= 0) {
+    $snapshotId = filter_var($_POST['snapshot_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($snapshotId === false) {
         set_flash('error', 'Snapshot non valido.');
         redirect('/snapshots.php');
     }
@@ -155,13 +155,13 @@ include __DIR__ . '/partials/header.php';
                 <td class="snapshot-actions-cell">
                     <div class="actions-inline snapshot-actions">
                         <a class="btn-link" href="<?= e(app_base_path()) ?>/snapshot.php?id=<?= (int) $r['id'] ?>">Dettaglio</a>
-                        <form method="post" onsubmit="return confirm('Confermi eliminazione snapshot <?= e($r['snapshot_date']) ?>?');">
+                        <form method="post" onsubmit="return confirm('Eliminare lo snapshot di portafoglio del <?= e($r['snapshot_date']) ?> con tutti i suoi dossier, incluso il Credit Lombard se presente?');">
                             <input type="hidden" name="action" value="delete_snapshot">
                             <input type="hidden" name="snapshot_id" value="<?= (int) $r['id'] ?>">
                             <input type="hidden" name="return_page" value="<?= $currentPage ?>">
                             <input type="hidden" name="return_per_page" value="<?= $pageSize ?>">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                            <button type="submit" class="btn-danger btn-sm">Elimina</button>
+                            <button type="submit" class="btn-danger btn-sm">Elimina portafoglio</button>
                         </form>
                     </div>
                 </td>

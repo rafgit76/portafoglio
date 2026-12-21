@@ -6,8 +6,8 @@ $pageTitle = 'Dettaglio snapshot';
 $pdo = db();
 $accountTrackerReady = account_tracker_schema_ready($pdo);
 
-$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
-if ($id <= 0) {
+$id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($id === false) {
     set_flash('error', 'Snapshot non valido.');
     redirect('/snapshots.php');
 }
@@ -21,9 +21,39 @@ if (!$snapshot) {
     redirect('/snapshots.php');
 }
 
+$snapshotPath = '/snapshot.php?id=' . $id;
+$snapshotUrl = app_base_path() . $snapshotPath;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_lombard_snapshot') {
+    $token = $_POST['csrf_token'] ?? null;
+    if (!is_valid_csrf_token(is_string($token) ? $token : null)) {
+        set_flash('error', 'Richiesta non valida (token).');
+        redirect($snapshotPath);
+    }
+    if (!$accountTrackerReady) {
+        set_flash('error', 'Il modulo Conto non è disponibile.');
+        redirect($snapshotPath);
+    }
+
+    try {
+        $result = account_tracker_delete_lombard_snapshot($pdo, $id);
+        if ($result === null) {
+            set_flash('error', 'Nessuna posizione Credit Lombard da eliminare per questa data.');
+        } else {
+            $message = 'Eliminate ' . $result['positions_removed'] . ' posizioni Credit Lombard del ' . $snapshot['snapshot_date'] . '.';
+            set_flash('success', $message);
+            if ($result['snapshot_removed']) {
+                redirect('/snapshots.php');
+            }
+        }
+    } catch (Throwable $error) {
+        set_flash('error', 'Eliminazione Credit Lombard non riuscita.');
+    }
+    redirect($snapshotPath);
+}
+
 $positionSql = 'SELECT p.*, a.id AS asset_id, a.name, a.isin, a.ticker, a.asset_type';
 if ($accountTrackerReady) {
-    $positionSql .= ', d.name AS dossier_name, d.code AS dossier_origin, p.data_origin';
+    $positionSql .= ', d.name AS dossier_name, d.code AS dossier_origin, d.dossier_type, p.data_origin';
 }
 $positionSql .= ' FROM pf_snapshot_positions p JOIN pf_assets a ON a.id = p.asset_id';
 if ($accountTrackerReady) {
@@ -33,6 +63,7 @@ $positionSql .= ' WHERE p.snapshot_id = :id ORDER BY p.market_value DESC';
 $posSt = $pdo->prepare($positionSql);
 $posSt->execute([':id' => $id]);
 $positions = $posSt->fetchAll();
+$lombardCount = count(array_filter($positions, static fn(array $p): bool => ($p['dossier_type'] ?? null) === 'CREDIT_LOMBARD'));
 
 include __DIR__ . '/partials/header.php';
 ?>
@@ -41,6 +72,9 @@ include __DIR__ . '/partials/header.php';
         <h2>Snapshot <?= e($snapshot['snapshot_date']) ?></h2>
         <div class="actions-inline">
             <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/ai_report.php#ai-changes">Cosa e cambiato?</a>
+            <?php if ($lombardCount > 0): ?>
+                <a class="btn btn-secondary" href="<?= e($snapshotUrl) ?>&amp;delete_lombard=1#delete-lombard">Elimina Credit Lombard</a>
+            <?php endif; ?>
             <a class="btn" href="<?= e(app_base_path()) ?>/snapshots.php">Torna allo storico</a>
         </div>
     </div>
@@ -52,6 +86,25 @@ include __DIR__ . '/partials/header.php';
         <article class="card"><h3>Posizioni</h3><p class="big"><?= count($positions) ?></p></article>
     </div>
 </section>
+
+<?php if ($lombardCount > 0 && ($_GET['delete_lombard'] ?? '') === '1'): ?>
+    <section class="panel" id="delete-lombard">
+        <h3>Elimina Credit Lombard del <?= e($snapshot['snapshot_date']) ?></h3>
+        <p>Verranno eliminate <?= $lombardCount ?> posizioni Credit Lombard.
+            <?php if ($lombardCount === count($positions)): ?>
+                Se è l’ultimo dossier della data, verrà eliminato anche lo snapshot di portafoglio con i suoi collegamenti.
+            <?php else: ?>
+                Il totale di portafoglio verrà ricalcolato con le posizioni degli altri dossier.
+            <?php endif; ?>
+        </p>
+        <form method="post" action="<?= e($snapshotUrl) ?>" class="actions-inline">
+            <input type="hidden" name="action" value="delete_lombard_snapshot">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <button type="submit" class="btn-danger">Conferma eliminazione Credit Lombard</button>
+            <a class="btn btn-secondary" href="<?= e($snapshotUrl) ?>">Annulla</a>
+        </form>
+    </section>
+<?php endif; ?>
 
 <section class="panel">
     <h3>Posizioni</h3>

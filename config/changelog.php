@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.12.2',
+        'date' => '2026-12-21',
+        'title' => 'Eliminazione di Credit Lombard e Patrimonio',
+        'changes' => [
+            'Dal dettaglio di uno snapshot puoi eliminare le posizioni Credit Lombard della data. I totali vengono ricalcolati sui dossier ancora presenti.',
+            'Nell’archivio Patrimonio puoi eliminare una rilevazione di patrimonio e saldi. Ogni eliminazione richiede la conferma della data.',
+        ],
+    ],
+    [
         'version' => '2.12.1',
         'date' => '2026-12-21',
         'title' => 'Diagnostica del Cron su Aruba',

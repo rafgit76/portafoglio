@@ -37,6 +37,39 @@ $historyUrl = static function (int $page, int $perPage) use ($detail, $statusFil
     ]);
 };
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_patrimonial_snapshot') {
+    $id = filter_var($_POST['snapshot_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $token = $_POST['csrf_token'] ?? null;
+    if ($id === false || !is_valid_csrf_token(is_string($token) ? $token : null)) {
+        set_flash('error', 'Richiesta di eliminazione non valida.');
+    } else {
+        try {
+            $delete = $pdo->prepare('DELETE FROM pf_patrimonial_snapshots WHERE id = :id');
+            $delete->execute([':id' => $id]);
+            if ($delete->rowCount() === 1) {
+                set_flash('success', 'Snapshot Patrimonio eliminato.');
+            } else {
+                set_flash('error', 'Snapshot Patrimonio non trovato.');
+            }
+        } catch (Throwable $error) {
+            set_flash('error', 'Eliminazione dello snapshot Patrimonio non riuscita.');
+        }
+    }
+    header('Location: ' . $historyUrl($requestedPage, $pageSize), true, 303);
+    exit;
+}
+
+$pendingDelete = null;
+$deleteId = filter_var($_GET['delete'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+if ($deleteId !== false) {
+    $lookup = $pdo->prepare('SELECT id, snapshot_date FROM pf_patrimonial_snapshots WHERE id = :id');
+    $lookup->execute([':id' => $deleteId]);
+    $pendingDelete = $lookup->fetch() ?: null;
+    if ($pendingDelete === null) {
+        set_flash('error', 'Snapshot Patrimonio non trovato.');
+    }
+}
+
 $history = account_history_prepare(account_tracker_economic_history($pdo));
 
 if ($history !== [] && in_array($_GET['export'] ?? '', ['xlsx', 'pdf'], true)) {
@@ -75,6 +108,7 @@ $totalPages = max(1, (int) ceil($totalSnapshots / $pageSize));
 $currentPage = min($requestedPage, $totalPages);
 $offset = ($currentPage - 1) * $pageSize;
 $rows = array_slice(array_reverse($archiveRows), $offset, $pageSize);
+$currentHistoryUrl = $historyUrl($currentPage, $pageSize);
 $firstRow = $totalSnapshots === 0 ? 0 : $offset + 1;
 $lastRow = min($totalSnapshots, $offset + count($rows));
 
@@ -136,6 +170,20 @@ include __DIR__ . '/partials/header.php';
     <?php endif; ?>
 </section>
 
+<?php if ($pendingDelete !== null): ?>
+    <section class="panel" id="delete-patrimony">
+        <h3>Elimina Patrimonio del <?= e(account_history_export_date($pendingDelete['snapshot_date'])) ?></h3>
+        <p>Verranno eliminati la rilevazione di patrimonio e saldi, i dati dei dossier del suo prospetto e le relative modifiche manuali.</p>
+        <form method="post" action="<?= e($currentHistoryUrl) ?>" class="actions-inline">
+            <input type="hidden" name="action" value="delete_patrimonial_snapshot">
+            <input type="hidden" name="snapshot_id" value="<?= (int) $pendingDelete['id'] ?>">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <button type="submit" class="btn-danger">Conferma eliminazione Patrimonio</button>
+            <a class="btn btn-secondary" href="<?= e($currentHistoryUrl) ?>#patrimony-archive">Annulla</a>
+        </form>
+    </section>
+<?php endif; ?>
+
 <?php if ($history === []): ?>
     <section class="panel empty-state">
         <h2>Nessuno snapshot patrimoniale disponibile</h2>
@@ -194,7 +242,7 @@ include __DIR__ . '/partials/header.php';
     </section>
     <?php endif; ?>
 
-    <section class="panel">
+    <section class="panel" id="patrimony-archive">
         <div class="panel-head">
             <div>
                 <h2>Archivio snapshot patrimoniali</h2>
@@ -231,7 +279,10 @@ include __DIR__ . '/partials/header.php';
                 <tbody>
                 <?php foreach ($rows as $row): ?>
                     <tr>
-                        <th scope="row"><?= e(account_history_export_date($row['snapshot_date'])) ?></th>
+                        <th scope="row">
+                            <?= e(account_history_export_date($row['snapshot_date'])) ?><br>
+                            <a class="btn-link" href="<?= e($currentHistoryUrl) ?>&amp;delete=<?= (int) $row['id'] ?>#delete-patrimony" aria-label="Elimina Patrimonio del <?= e(account_history_export_date($row['snapshot_date'])) ?>">Elimina</a>
+                        </th>
                         <?php foreach (['pne_num', 'pne_delta_num', 'portfolio_market_value_num', 'economic_liquidity_num', 'accounting_balance', 'economic_credit_used_num'] as $key): ?>
                         <td><?= e(account_history_export_money(account_history_export_value($row, $key))) ?></td>
                         <?php endforeach; ?>
@@ -252,7 +303,10 @@ include __DIR__ . '/partials/header.php';
                     $rowClass = $isMaxFineco ? 'snapshot-row-max' : ($isMinFineco ? 'snapshot-row-min' : '');
                     ?>
                     <tr class="<?= e($rowClass) ?>">
-                        <td><?= e((new DateTimeImmutable((string) $row['snapshot_date']))->format('d/m/Y')) ?></td>
+                        <td>
+                            <?= e(account_history_export_date($row['snapshot_date'])) ?><br>
+                            <a class="btn-link" href="<?= e($currentHistoryUrl) ?>&amp;delete=<?= (int) $row['id'] ?>#delete-patrimony" aria-label="Elimina Patrimonio del <?= e(account_history_export_date($row['snapshot_date'])) ?>">Elimina</a>
+                        </td>
                         <td><?= e($money($fineco)) ?><?php if ($isMaxFineco): ?><span class="snapshot-extreme-badge snapshot-extreme-max">Massimo</span><?php elseif ($isMinFineco): ?><span class="snapshot-extreme-badge snapshot-extreme-min">Minimo</span><?php endif; ?></td>
                         <td><?= e($money($row['net_adjusted_num'])) ?></td>
                         <td><?= e($money($row['portfolio_market_value_num'])) ?></td>
