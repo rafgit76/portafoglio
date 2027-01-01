@@ -2,10 +2,6 @@
 $pneSnapshot = $accountMetrics['snapshot'] ?? null;
 $pneMoney = static fn(?float $value): string => $value === null ? 'N/D' : 'EUR ' . number_format($value, 2, ',', '.');
 $pneChanges = economic_patrimony_changes($economicHistory);
-$pnePeriods = ['week' => '1 sett.', 'month' => '1 mese', 'quarter' => '3 mesi', 'semester' => '6 mesi', 'ytd' => 'Da gennaio', 'all' => 'Tutto'];
-$pnePeriod = array_key_exists(is_string($_GET['pne_period'] ?? null) ? $_GET['pne_period'] : '', $pnePeriods) ? $_GET['pne_period'] : 'all';
-$pneYears = history_year_options(array_column($economicHistory, 'snapshot_date'));
-$pneYear = history_selected_year($_GET['pne_year'] ?? null, $pneYears);
 $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]);
 $pneNeedsReview = $pneSnapshot !== null && !$economicDetail['reliable'];
 $pneAssumesCredit = $economicDetail['credit_included'] === null && ($economicDetail['credit_agreed'] ?? -1) >= 0;

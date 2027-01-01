@@ -143,7 +143,21 @@ def publish(ftp, files, backup):
     require(plan.keys() <= files.keys(), 'Piano non valido')
     staged = {}
     run_id = secrets.token_hex(12)
-    order = sorted(plan, key=lambda n: (n == 'VERSION', not n.startswith('assets/'), n))
+
+    def activation_order(name):
+        if name == 'VERSION':
+            return (5, name)
+        if name.startswith('lib/') and plan[name]['before'] is None:
+            return (0, name)
+        if name.startswith('assets/'):
+            return (1, name)
+        if name.startswith('lib/'):
+            return (2, name)
+        if name.startswith('partials/'):
+            return (4, name)
+        return (3, name)
+
+    order = sorted(plan, key=activation_order)
     for name, (_, data) in files.items():
         expected = sha(data)
         if name in plan:

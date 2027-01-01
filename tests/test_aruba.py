@@ -74,6 +74,22 @@ class TestAruba(unittest.TestCase):
                     aruba.publish(self.ftp, self.files, self.backup)
                 self.assertEqual(len(self.ftp.data), 2)
 
+    def test_activation_order_for_shared_php_files(self):
+        self.ftp.data['lib/account_history_export.php'] = b'old lib'
+        self.ftp.data['partials/economic_dashboard.php'] = b'old view'
+        self.files.update({
+            'lib/history_year.php': (None, b'new dependency'),
+            'lib/account_history_export.php': (b'old lib', b'new lib'),
+            'partials/economic_dashboard.php': (b'old view', b'new view'),
+            'dashboard.php': (None, b'controller'),
+        })
+        aruba.prepare(self.ftp, self.files, self.backup)
+        aruba.publish(self.ftp, self.files, self.backup)
+        self.assertEqual(self.ftp.activated, [
+            'lib/history_year.php', 'assets/theme.js', 'lib/account_history_export.php',
+            'dashboard.php', 'index.php', 'partials/economic_dashboard.php', 'VERSION',
+        ])
+
     def test_corrupted_stage_never_activated(self):
         aruba.prepare(self.ftp, self.files, self.backup)
         store = self.ftp.storbinary

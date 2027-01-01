@@ -18,6 +18,11 @@ $allowedPeriods = ['1d', '1w', '1m', 'ytd', 'all'];
 if (!in_array($period, $allowedPeriods, true)) {
     $period = 'all';
 }
+$pnePeriods = ['week' => '1 sett.', 'month' => '1 mese', 'quarter' => '3 mesi', 'semester' => '6 mesi', 'ytd' => 'Da gennaio', 'all' => 'Tutto'];
+$pnePeriodRequest = $_GET['pne_period'] ?? '';
+$pnePeriod = is_string($pnePeriodRequest) && isset($pnePeriods[$pnePeriodRequest]) ? $pnePeriodRequest : 'all';
+$pneYears = history_year_options(array_column($economicHistory, 'snapshot_date'));
+$pneYear = history_selected_year($_GET['pne_year'] ?? null, $pneYears);
 
 $enableFx = (bool) app_setting('enable_fx', true);
 $enableNews = (bool) app_setting('enable_news', false);
