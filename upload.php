@@ -3,6 +3,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/fineco_importer.php';
 require_once __DIR__ . '/lib/account_tracker.php';
 require_once __DIR__ . '/lib/fineco_patrimony_importer.php';
+require_once __DIR__ . '/lib/upload_history.php';
 
 $pageTitle = 'Upload snapshot';
 $pdo = db();
@@ -40,6 +41,7 @@ if (isset($_GET['confirm_import'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $failedImport = null;
     try {
         $action = (string) ($_POST['action'] ?? 'import_main');
         $portfolioPreviewActions = [
@@ -95,6 +97,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Il file dell anteprima non e piu disponibile. Caricalo nuovamente.');
             }
 
+            $failedImport = [(string) $pending['generated_file_name'], (string) $slotDefinition['dossier_code']];
             try {
                 $result = import_fineco_spreadsheet(
                     $target,
@@ -105,6 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } finally {
                 upload_clear_pending_import();
             }
+            $failedImport = null;
 
             $message = 'Import completato per ' . (string) $slotDefinition['label'] . '. Posizioni caricate: ' . $result['positions'];
             if (!empty($result['transfer_candidates'])) {
@@ -192,6 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Il modulo Conto deve essere inizializzato prima di importare il Dossier Credit Lombard.');
             }
 
+            $failedImport = [$generatedBaseName . '.' . $detectedExtension, (string) $slotDefinition['dossier_code']];
             $parser = new FinecoXlsxParser();
             $positions = $parser->parse($f['tmp_name'], $detectedExtension);
             $inspection = $parser->inspectDossierMetadata($f['tmp_name']);
@@ -234,6 +239,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('/upload.php?confirm_import=' . rawurlencode($previewToken));
         }
 
+        $failedImport = [$generatedBaseName . '.' . $detectedExtension, null];
         $uploadDir = __DIR__ . '/storage/uploads';
         ensure_directory($uploadDir);
 
@@ -251,15 +257,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } finally {
             @unlink($target);
         }
+        $failedImport = null;
         if ($action === 'import_patrimony') {
             $message = 'Patrimonio Fineco importato da ' . $generatedFileName . '. Dossier rilevati: ' . (int) $result['dossiers_count'] . '. I fidi restano separati dal patrimonio.';
             set_flash('success', $message);
             redirect('/account.php?date=' . rawurlencode((string) $result['snapshot_date']));
         }
     } catch (Throwable $e) {
+        if ($failedImport !== null) {
+            try {
+                upload_history_record_failure($pdo, $accountTrackerEnabled, ...$failedImport);
+            } catch (PDOException $logError) {
+                error_log('Upload Fineco: registrazione dell’esito non disponibile.');
+            }
+        }
         set_flash('error', 'Import fallito: ' . $e->getMessage());
         redirect('/upload.php');
     }
+}
+
+$importHistory = [];
+$importHistoryAvailable = true;
+try {
+    $importHistory = upload_history_rows($pdo, $accountTrackerEnabled);
+} catch (PDOException $historyError) {
+    $importHistoryAvailable = false;
 }
 
 include __DIR__ . '/partials/header.php';
@@ -297,7 +319,7 @@ include __DIR__ . '/partials/header.php';
     </section>
 <?php endif; ?>
 <section class="panel narrow">
-    <h2>Portafoglio principale</h2>
+    <div class="panel-head"><h2>Portafoglio principale</h2><a class="btn-link" href="#import-history">Registro import</a></div>
     <p>Obbligatorio. Carica l'export Fineco `.xls`, `.xlsx` o `.csv` del dossier principale. Non serve aprirlo con Excel.</p>
     <p class="tiny-note">Il dossier e determinato da questo slot, non dal nome del file. La data resta modificabile.</p>
     <form method="post" enctype="multipart/form-data" class="form-grid">
@@ -349,4 +371,5 @@ include __DIR__ . '/partials/header.php';
     </form>
 </section>
 <?php endif; ?>
+<?php include __DIR__ . '/partials/upload_history.php'; ?>
 <?php include __DIR__ . '/partials/footer.php'; ?>

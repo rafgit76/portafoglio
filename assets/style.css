@@ -731,6 +731,10 @@ button:hover,
     margin: .65rem 0;
 }
 
+#confronto-annuale input[name="annual_day"] {
+    width: 4.5rem;
+}
+
 .snapshots-page-count {
     color: var(--muted);
     font-size: 0.84rem;

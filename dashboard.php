@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/news.php';
 require_once __DIR__ . '/lib/account_tracker.php';
 require_once __DIR__ . '/lib/diversification_project.php';
 require_once __DIR__ . '/lib/history_year.php';
+require_once __DIR__ . '/lib/dashboard_annual.php';
 
 $pageTitle = 'Dashboard';
 $pdo = db();
@@ -62,10 +63,10 @@ if ($last) {
     $stats['last_pnl'] = (float) $last['total_unrealized_pnl'];
 }
 
-$allHistory = $pdo->query('SELECT id, snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date ASC')->fetchAll();
-$years = history_year_options(array_column($allHistory, 'snapshot_date'));
+$portfolioHistory = $pdo->query('SELECT id, snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date ASC')->fetchAll();
+$years = history_year_options(array_column($portfolioHistory, 'snapshot_date'));
 $year = history_selected_year($_GET['year'] ?? null, $years);
-$allHistory = history_rows_for_year($allHistory, 'snapshot_date', $year);
+$allHistory = history_rows_for_year($portfolioHistory, 'snapshot_date', $year);
 $history = array_reverse(array_slice($allHistory, -12));
 $pnlExtremes = [
     'max' => null,
@@ -175,6 +176,7 @@ include __DIR__ . '/partials/economic_dashboard.php';
     <?php endif; ?>
 </section>
 
+<?php include __DIR__ . '/partials/dashboard_annual.php'; ?>
 <?php include __DIR__ . '/partials/diversification_project.php'; ?>
 
 <?php if ($pnlExtremes['max'] !== null && $pnlExtremes['min'] !== null): ?>

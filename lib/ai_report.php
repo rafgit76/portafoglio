@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/account_tracker.php';
+require_once __DIR__ . '/history_year.php';
 
 function ai_report_cache_path(): string
 {
@@ -122,6 +123,48 @@ function ai_report_archive_list(): array
     });
 
     return $reports;
+}
+
+function ai_report_archive_year_filter(array $reports, mixed $generated, mixed $period): array
+{
+    $generatedYears = history_year_options(array_column($reports, 'generated_at'));
+    $periodYears = [];
+    $reportRanges = [];
+    foreach ($reports as $index => $report) {
+        $ends = history_year_options([$report['date_from'] ?? null, $report['date_to'] ?? null]);
+        if ($ends === []) {
+            continue;
+        }
+        $firstYear = $ends[array_key_last($ends)];
+        $lastYear = $ends[0];
+        $reportRanges[$index] = [$firstYear, $lastYear];
+        for ($year = (int) $firstYear; $year <= (int) $lastYear; ++$year) {
+            $periodYears[$year] = (string) $year;
+        }
+    }
+    rsort($periodYears, SORT_STRING);
+    $periodYear = history_selected_year($period, $periodYears, 'all');
+    $generatedYear = history_selected_year($generated, $generatedYears, $periodYear === 'all' ? null : 'all');
+    $visible = [];
+    foreach ($reports as $index => $report) {
+        if ($generatedYear !== 'all' && !str_starts_with((string) ($report['generated_at'] ?? ''), $generatedYear . '-')) {
+            continue;
+        }
+        if ($periodYear !== 'all') {
+            $range = $reportRanges[$index] ?? null;
+            if ($range === null || $periodYear < $range[0] || $periodYear > $range[1]) {
+                continue;
+            }
+        }
+        $visible[] = $report;
+    }
+    return [
+        'generated_years' => $generatedYears,
+        'generated_year' => $generatedYear,
+        'period_years' => $periodYears,
+        'period_year' => $periodYear,
+        'reports' => $visible,
+    ];
 }
 
 function ai_report_archive_stats(array $reports): array

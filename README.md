@@ -8,7 +8,11 @@ La versione del codice è `2.13.0`. Per l'attivazione facoltativa dell'API priva
 
 Negli storici il filtro parte dall’ultimo anno con dati. **Tutti gli anni** riapre l’archivio completo. Gli export seguono l’anno selezionato e includono tutte le pagine di quel periodo. In **Andamento** puoi combinare anno, categoria e titoli storici. Il filtro stato PNE riguarda la tabella di **Storico patrimonio**.
 
-In **Strumenti** la composizione usa l’ultimo snapshot dell’anno selezionato. In **Confronto** puoi scegliere due anni indipendenti. L’archivio AI usa l’anno di generazione del report. Dashboard e Conto mostrano i valori della rilevazione più recente nei riepiloghi e applicano l’anno ai grafici e alle tabelle storiche.
+In **Strumenti** la composizione usa l’ultimo snapshot dell’anno selezionato. In **Confronto** puoi scegliere due anni indipendenti. L’archivio AI permette di combinare anno di generazione e anno del periodo analizzato. Un report a cavallo di due anni compare in entrambi i periodi.
+
+Il **Registro import Fineco** in Upload mostra la data dello snapshot e quella di registrazione. Comprende gli import salvati e i fallimenti registrati durante il caricamento manuale. Gli errori del comando automatico prima del salvataggio restano nell’esito del comando.
+
+In **Dashboard**, **Confronto anno su anno** accosta portafoglio, PNE e liquidità netta allo stesso giorno e mese e al 31 dicembre. Per ogni indicatore mostra l’ultima rilevazione entro la data indicata dello stesso anno, con la data effettiva sotto il valore. Le schede correnti di Dashboard e Conto mostrano l’ultima rilevazione disponibile.
 
 Il PNE usa soltanto lo snapshot storico della data: sottrae il fido accordato incluso nei totali Fineco, non quello ancora disponibile. I calcoli non validati restano fuori da delta, grafici ed estremi PNE. Il netto rettificato precedente resta nei dettagli e negli export. Nessuna migrazione per la 2.11.0. Vedi [metodo e collaudo](docs/patrimonio-netto-economico-2.11.0.md).
 

@@ -29,9 +29,13 @@ if (($argv[1] ?? '') !== 'empty') {
     }
 }
 require_once __DIR__ . '/../lib/history_year.php';
-$archiveYears = history_year_options(array_column($reports, 'generated_at'));
-$archiveYear = history_selected_year(null, $archiveYears);
-$visibleReports = history_rows_for_year($reports, 'generated_at', $archiveYear);
+$archiveFilter = [
+    'generated_years' => history_year_options(array_column($reports, 'generated_at')),
+    'generated_year' => '2026',
+    'period_years' => ['2026'],
+    'period_year' => 'all',
+];
+$visibleReports = $reports;
 $visibleArchiveStats = ['output_tokens' => 100];
 $source = file_get_contents(__DIR__ . '/../ai_report.php');
 $heading = strpos($source, '<h2>Archivio report</h2>');

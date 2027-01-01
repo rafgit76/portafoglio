@@ -8,6 +8,8 @@ return [
         'changes' => [
             'Snapshot, Andamento, Patrimonio, Conto, Credit Lombard, Strumenti, archivio AI e Changelog partono dall’ultimo anno con dati. Tutti gli anni riapre lo storico completo.',
             'Confronto permette di scegliere un anno per ciascuno snapshot. Grafici ed esportazioni storiche seguono l’anno selezionato.',
+            'Upload mostra il registro import per anno dello snapshot, dossier ed esito. Dashboard confronta portafoglio, PNE e liquidità tra due anni alla stessa data e a fine anno.',
+            'L’archivio Report AI si può filtrare anche per anno del periodo analizzato.',
         ],
     ],
     [

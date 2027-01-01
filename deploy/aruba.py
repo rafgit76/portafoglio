@@ -147,7 +147,7 @@ def publish(ftp, files, backup):
     def activation_order(name):
         if name == 'VERSION':
             return (5, name)
-        if name.startswith('lib/') and plan[name]['before'] is None:
+        if name.startswith(('lib/', 'partials/')) and plan[name]['before'] is None:
             return (0, name)
         if name.startswith('assets/'):
             return (1, name)

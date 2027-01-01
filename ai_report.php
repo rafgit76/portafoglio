@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/ai_report.php';
-require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Centro AI';
 $error = null;
@@ -65,11 +64,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'delete_report') {
-            $archiveYear = history_selected_year($_GET['year'] ?? null, history_year_options(array_column($reports, 'generated_at')));
+            $archiveFilter = ai_report_archive_year_filter($reports, $_GET['year'] ?? null, $_GET['period_year'] ?? null);
             $reportId = trim((string) ($_POST['report_id'] ?? ''));
             ai_report_archive_delete($reportId);
             set_flash('success', 'Report eliminato dall\'archivio AI.');
-            redirect('/ai_report.php?year=' . $archiveYear . '#ai-archive');
+            redirect('/ai_report.php?' . http_build_query([
+                'year' => $archiveFilter['generated_year'],
+                'period_year' => $archiveFilter['period_year'],
+            ]) . '#ai-archive');
         }
 
         if (!$apiConfigured) {
@@ -179,9 +181,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $archiveStats = ai_report_archive_stats($reports);
-$archiveYears = history_year_options(array_column($reports, 'generated_at'));
-$archiveYear = history_selected_year($_GET['year'] ?? null, $archiveYears);
-$visibleReports = history_rows_for_year($reports, 'generated_at', $archiveYear);
+$archiveFilter = ai_report_archive_year_filter($reports, $_GET['year'] ?? null, $_GET['period_year'] ?? null);
+$visibleReports = $archiveFilter['reports'];
 $visibleArchiveStats = ai_report_archive_stats($visibleReports);
 $promptTemplate = ai_report_build_prompt(
     '[DATI STORICI INSERITI AUTOMATICAMENTE DALL\'APP]',
@@ -739,16 +740,21 @@ include __DIR__ . '/partials/header.php';
         <?php endif; ?>
     </div>
 
-    <?php if ($archiveYears): ?>
+    <?php if ($archiveFilter['generated_years'] || $archiveFilter['period_years']): ?>
         <form method="get" action="<?= e(app_base_path()) ?>/ai_report.php#ai-archive" class="snapshot-page-size history-year-toolbar">
-            <?php history_year_select($archiveYears, $archiveYear, 'year', 'Anno di generazione'); ?>
-            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+            <?php history_year_select($archiveFilter['generated_years'], $archiveFilter['generated_year'], 'year', 'Anno di generazione'); ?>
+            <?php history_year_select($archiveFilter['period_years'], $archiveFilter['period_year'], 'period_year', 'Anno del periodo analizzato'); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra</button>
         </form>
     <?php endif; ?>
     <?php if ($visibleReports === []): ?>
         <div class="ai-empty-state">
-            <strong>Nessun report archiviato</strong>
-            <p>Il primo report comparira qui dopo una generazione esplicita.</p>
+            <?php if ($reports === []): ?>
+                <strong>Nessun report archiviato</strong>
+                <p>Il primo report comparirà qui dopo una generazione esplicita.</p>
+            <?php else: ?>
+                <strong>Nessun report corrisponde agli anni selezionati.</strong>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="table-wrap ai-archive-wrap">
