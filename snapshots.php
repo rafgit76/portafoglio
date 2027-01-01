@@ -1,8 +1,13 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Snapshot';
 $pdo = db();
+$years = history_year_options($pdo->query('SELECT DISTINCT SUBSTR(snapshot_date, 1, 4) FROM pf_snapshots')->fetchAll(PDO::FETCH_COLUMN));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$yearWhere = $year === 'all' ? '' : ' WHERE snapshot_date BETWEEN :year_start AND :year_end';
+$yearParams = $year === 'all' ? [] : ['year_start' => $year . '-01-01', 'year_end' => $year . '-12-31'];
 $pageSizeOptions = [25, 50, 100];
 $pageSize = (int) ($_GET['per_page'] ?? 25);
 if (!in_array($pageSize, $pageSizeOptions, true)) {
@@ -10,12 +15,14 @@ if (!in_array($pageSize, $pageSizeOptions, true)) {
 }
 
 $requestedPage = max(1, (int) ($_GET['page'] ?? 1));
-$snapshotListUrl = static function (int $page, int $perPage): string {
-    return app_base_path() . '/snapshots.php?' . http_build_query([
+$snapshotListPath = static function (int $page, int $perPage) use ($year): string {
+    return '/snapshots.php?' . http_build_query([
         'page' => max(1, $page),
         'per_page' => $perPage,
+        'year' => $year,
     ]);
 };
+$snapshotListUrl = static fn(int $page, int $perPage): string => app_base_path() . $snapshotListPath($page, $perPage);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_snapshot') {
     $token = $_POST['csrf_token'] ?? null;
@@ -44,29 +51,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     if (!in_array($returnPerPage, $pageSizeOptions, true)) {
         $returnPerPage = 25;
     }
-    redirect('/snapshots.php?' . http_build_query([
-        'page' => $returnPage,
-        'per_page' => $returnPerPage,
-    ]));
+    redirect($snapshotListPath($returnPage, $returnPerPage));
 }
 
-$totalSnapshots = (int) $pdo->query('SELECT COUNT(*) FROM pf_snapshots')->fetchColumn();
+$count = $pdo->prepare('SELECT COUNT(*) FROM pf_snapshots' . $yearWhere);
+$count->execute($yearParams);
+$totalSnapshots = (int) $count->fetchColumn();
 $totalPages = max(1, (int) ceil($totalSnapshots / $pageSize));
 $currentPage = min($requestedPage, $totalPages);
 $offset = ($currentPage - 1) * $pageSize;
 
-$extremes = $pdo->query(
-    'SELECT MAX(total_unrealized_pnl) AS max_pnl, MIN(total_unrealized_pnl) AS min_pnl FROM pf_snapshots'
-)->fetch();
+$extremeStatement = $pdo->prepare(
+    'SELECT MAX(total_unrealized_pnl) AS max_pnl, MIN(total_unrealized_pnl) AS min_pnl FROM pf_snapshots' . $yearWhere
+);
+$extremeStatement->execute($yearParams);
+$extremes = $extremeStatement->fetch();
 $maxPnl = $extremes['max_pnl'] !== null ? (float) $extremes['max_pnl'] : null;
 $minPnl = $extremes['min_pnl'] !== null ? (float) $extremes['min_pnl'] : null;
 
 $rowsQuery = $pdo->prepare(
     'SELECT id, snapshot_date, source_file_name, total_cost_basis, total_market_value, total_unrealized_pnl, created_at
-     FROM pf_snapshots
+     FROM pf_snapshots' . $yearWhere . '
      ORDER BY snapshot_date DESC, id DESC
      LIMIT :limit OFFSET :offset'
 );
+foreach ($yearParams as $key => $value) {
+    $rowsQuery->bindValue(':' . $key, $value);
+}
 $rowsQuery->bindValue(':limit', $pageSize, PDO::PARAM_INT);
 $rowsQuery->bindValue(':offset', $offset, PDO::PARAM_INT);
 $rowsQuery->execute();
@@ -94,12 +105,14 @@ include __DIR__ . '/partials/header.php';
     <div class="snapshots-toolbar">
         <form method="get" class="snapshot-page-size">
             <input type="hidden" name="page" value="1">
+            <?php history_year_select($years, $year); ?>
             <label for="snapshotPageSize">Righe</label>
             <select id="snapshotPageSize" name="per_page" onchange="this.form.submit()">
                 <?php foreach ($pageSizeOptions as $option): ?>
                     <option value="<?= $option ?>"<?= $pageSize === $option ? ' selected' : '' ?>><?= $option ?></option>
                 <?php endforeach; ?>
             </select>
+            <button type="submit" class="btn-secondary btn-sm">Applica</button>
         </form>
         <?php if ($totalPages > 1): ?>
             <nav class="snapshots-pagination" aria-label="Paginazione snapshot">
@@ -154,8 +167,8 @@ include __DIR__ . '/partials/header.php';
                 <td><?= e($r['created_at']) ?></td>
                 <td class="snapshot-actions-cell">
                     <div class="actions-inline snapshot-actions">
-                        <a class="btn-link" href="<?= e(app_base_path()) ?>/snapshot.php?id=<?= (int) $r['id'] ?>">Dettaglio</a>
-                        <form method="post" onsubmit="return confirm('Eliminare lo snapshot di portafoglio del <?= e($r['snapshot_date']) ?> con tutti i suoi dossier, incluso il Credit Lombard se presente?');">
+                        <a class="btn-link" href="<?= e(app_base_path()) ?>/snapshot.php?id=<?= (int) $r['id'] ?>&amp;year=<?= e($year) ?>">Dettaglio</a>
+                        <form method="post" action="<?= e($snapshotListUrl($currentPage, $pageSize)) ?>" onsubmit="return confirm('Eliminare lo snapshot di portafoglio del <?= e($r['snapshot_date']) ?> con tutti i suoi dossier, incluso il Credit Lombard se presente?');">
                             <input type="hidden" name="action" value="delete_snapshot">
                             <input type="hidden" name="snapshot_id" value="<?= (int) $r['id'] ?>">
                             <input type="hidden" name="return_page" value="<?= $currentPage ?>">

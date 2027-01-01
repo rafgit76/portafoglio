@@ -33,6 +33,11 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     $mode = $argv[1] ?? 'full';
     if (in_array($mode, ['header', 'header-empty'], true)) {
         $history = $mode === 'header-empty' ? [] : account_history_test_rows();
+        $years = history_year_options(array_column($history, 'snapshot_date'));
+        $year = history_selected_year(null, $years);
+        $detail = false;
+        $statusFilter = '';
+        $pageSize = 25;
         $testBase = '';
         $source = file_get_contents(__DIR__ . '/../account_history.php');
         $start = strpos($source, '<section class="panel account-hero account-history-hero">');

@@ -1,11 +1,20 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/diversification.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Strumenti';
 $pdo = db();
 
-$latestSnapshot = $pdo->query('SELECT id, snapshot_date, total_market_value FROM pf_snapshots ORDER BY snapshot_date DESC, id DESC LIMIT 1')->fetch();
+$years = history_year_options($pdo->query('SELECT DISTINCT SUBSTR(snapshot_date, 1, 4) FROM pf_snapshots')->fetchAll(PDO::FETCH_COLUMN));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$latestStatement = $pdo->prepare(
+    'SELECT id, snapshot_date, total_market_value FROM pf_snapshots'
+    . ($year === 'all' ? '' : ' WHERE snapshot_date BETWEEN :start_date AND :end_date')
+    . ' ORDER BY snapshot_date DESC, id DESC LIMIT 1'
+);
+$latestStatement->execute($year === 'all' ? [] : ['start_date' => $year . '-01-01', 'end_date' => $year . '-12-31']);
+$latestSnapshot = $latestStatement->fetch();
 $latestSnapshotId = $latestSnapshot ? (int) $latestSnapshot['id'] : 0;
 $positions = [];
 
@@ -72,12 +81,18 @@ include __DIR__ . '/partials/header.php';
         <div>
             <p class="eyebrow">COMPOSIZIONE PORTAFOGLIO</p>
             <h2>Strumenti</h2>
-            <p class="muted-small">Lettura descrittiva della composizione costruita sull’ultimo snapshot Fineco e sulle fonti indicate per ogni strumento.</p>
+            <p class="muted-small">Composizione alla data dell’ultimo snapshot dell’anno selezionato, con le fonti indicate per ciascuno strumento.</p>
         </div>
         <?php if ($latestSnapshot): ?>
             <span class="source-chip">Snapshot <?= e(date('d/m/Y', strtotime((string) $latestSnapshot['snapshot_date']))) ?></span>
         <?php endif; ?>
     </div>
+    <?php if ($years): ?>
+        <form method="get" class="snapshot-page-size history-year-toolbar">
+            <?php history_year_select($years, $year); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+        </form>
+    <?php endif; ?>
 </section>
 
 <?php if (!$latestSnapshot || !$positions): ?>
@@ -180,7 +195,7 @@ include __DIR__ . '/partials/header.php';
                     <tbody>
                     <?php foreach ($positions as $position): ?>
                         <tr>
-                            <td><a class="btn-link" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $position['asset_id'] ?>"><?= e($position['name']) ?></a></td>
+                            <td><a class="btn-link" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $position['asset_id'] ?>&amp;year=<?= e($year) ?>"><?= e($position['name']) ?></a></td>
                             <td><?= e($position['asset_type']) ?></td>
                             <td>EUR <?= number_format((float) $position['market_value'], 2, ',', '.') ?></td>
                             <td><?= number_format(((float) $position['market_value'] / $totalComposition) * 100, 2, ',', '.') ?>%</td>
@@ -230,7 +245,7 @@ include __DIR__ . '/partials/header.php';
                         <td><?= e($position['isin'] ?: '-') ?></td>
                         <td><?= e($position['ticker'] ?: '-') ?></td>
                         <td><?= e($position['asset_currency']) ?></td>
-                        <td><a class="btn-link" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $position['asset_id'] ?>">Dettaglio</a></td>
+                        <td><a class="btn-link" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $position['asset_id'] ?>&amp;year=<?= e($year) ?>">Dettaglio</a></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

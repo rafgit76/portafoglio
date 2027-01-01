@@ -90,7 +90,15 @@ $html = ob_get_clean();
 $assert(str_contains($html, '&quot;https://example.invalid&quot;'), 'escape provenienza HTML');
 $source = file_get_contents(__DIR__ . '/../account_history.php');
 $assert(strpos($source, "'/bootstrap.php'") < strpos($source, "\$_GET['export']"), 'export dopo bootstrap protetto PIN');
-$assert(str_contains($source, 'account_history_export_model($history)') && !str_contains($source, 'account_history_export_model($rows)'), 'export indipendente dalla paginazione');
+$assert(str_contains($source, 'account_history_export_model($fullHistory, $year)') && !str_contains($source, 'account_history_export_model($rows)'), 'export annuale indipendente dalla paginazione');
+$acrossNewYear = account_history_test_rows(2);
+$acrossNewYear[0]['snapshot_date'] = '2026-12-31';
+$acrossNewYear[1]['snapshot_date'] = '2027-01-01';
+$fullReport = account_history_export_model($acrossNewYear);
+$yearReport = account_history_export_model($acrossNewYear, '2027');
+$assert(array_column($yearReport['rows'], 'snapshot_date') === ['2027-01-01'], 'export limitato all’anno scelto');
+$assert($yearReport['rows'][0]['pne_delta_num'] === $fullReport['rows'][1]['pne_delta_num']
+    && $fullReport['rows'][1]['pne_delta_num'] !== null, 'variazione di gennaio conserva l’ultimo riferimento di dicembre');
 foreach ([$book, $nullBook, $attackBook] as $workbook) {
     $workbook->disconnectWorksheets();
 }

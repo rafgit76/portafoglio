@@ -28,12 +28,15 @@ $requestedPage = max(1, (int) ($_GET['page'] ?? 1));
 $detail = ($_GET['view'] ?? '') === 'detail';
 $statusOptions = ['VERIFICATO', 'RICOSTRUITO', 'DA VERIFICARE', 'NON DISPONIBILE'];
 $statusFilter = in_array($_GET['status'] ?? '', $statusOptions, true) ? $_GET['status'] : '';
-$historyUrl = static function (int $page, int $perPage) use ($detail, $statusFilter): string {
+$years = history_year_options($pdo->query('SELECT DISTINCT SUBSTR(snapshot_date, 1, 4) FROM pf_patrimonial_snapshots')->fetchAll(PDO::FETCH_COLUMN));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$historyUrl = static function (int $page, int $perPage) use ($detail, $statusFilter, $year): string {
     return app_base_path() . '/account_history.php?' . http_build_query([
         'page' => max(1, $page),
         'per_page' => $perPage,
         'view' => $detail ? 'detail' : 'compact',
         'status' => $statusFilter,
+        'year' => $year,
     ]);
 };
 
@@ -70,10 +73,11 @@ if ($deleteId !== false) {
     }
 }
 
-$history = account_history_prepare(account_tracker_economic_history($pdo));
+$fullHistory = account_tracker_economic_history($pdo);
+$history = history_rows_for_year(account_history_prepare($fullHistory), 'snapshot_date', $year);
 
 if ($history !== [] && in_array($_GET['export'] ?? '', ['xlsx', 'pdf'], true)) {
-    $report = account_history_export_model($history);
+    $report = account_history_export_model($fullHistory, $year);
     if ($_GET['export'] === 'pdf') {
         include __DIR__ . '/partials/account_history_print.php';
         exit;
@@ -163,9 +167,16 @@ include __DIR__ . '/partials/header.php';
         </div>
     </div>
     <?php if ($history !== []): ?>
+    <form method="get" class="snapshot-page-size history-year-toolbar">
+        <input type="hidden" name="view" value="<?= $detail ? 'detail' : 'compact' ?>">
+        <input type="hidden" name="status" value="<?= e($statusFilter) ?>">
+        <input type="hidden" name="per_page" value="<?= $pageSize ?>">
+        <?php history_year_select($years, $year); ?>
+        <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+    </form>
     <div class="andamento-export-actions">
-        <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/account_history.php?export=xlsx"><span class="export-file-icon" aria-hidden="true">XLS</span><span>Esporta Excel</span></a>
-        <a class="btn export-btn export-btn-pdf" href="<?= e(app_base_path()) ?>/account_history.php?export=pdf" target="_blank" rel="noopener"><span class="export-file-icon" aria-hidden="true">PDF</span><span>Stampa PDF</span></a>
+        <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/account_history.php?export=xlsx&amp;year=<?= e($year) ?>"><span class="export-file-icon" aria-hidden="true">XLS</span><span>Esporta Excel</span></a>
+        <a class="btn export-btn export-btn-pdf" href="<?= e(app_base_path()) ?>/account_history.php?export=pdf&amp;year=<?= e($year) ?>" target="_blank" rel="noopener"><span class="export-file-icon" aria-hidden="true">PDF</span><span>Stampa PDF</span></a>
     </div>
     <?php endif; ?>
 </section>
@@ -206,7 +217,7 @@ include __DIR__ . '/partials/header.php';
     <section class="panel">
         <div class="panel-head">
             <h2>Massimi e minimi storici</h2>
-            <span class="tiny-note">Calcolati su tutti gli snapshot patrimoniali disponibili.</span>
+            <span class="tiny-note"><?= $year === 'all' ? 'Periodo completo' : 'Anno ' . e($year) ?></span>
         </div>
         <div class="cards">
             <article class="card"><h3>Massimo patrimonio Fineco</h3><p class="big pos"><?= e($money($maxFineco['value'] ?? null)) ?></p><p class="tiny-note"><?= $maxFineco !== null ? 'Raggiunto il ' . e((new DateTimeImmutable($maxFineco['date']))->format('d/m/Y')) : 'Dato non disponibile' ?></p></article>
@@ -252,6 +263,7 @@ include __DIR__ . '/partials/header.php';
         <div class="snapshots-toolbar">
             <form method="get" class="snapshot-page-size pne-history-filter">
                 <input type="hidden" name="page" value="1">
+                <input type="hidden" name="year" value="<?= e($year) ?>">
                 <label for="pne-history-view">Vista</label>
                 <select id="pne-history-view" name="view"><option value="compact">Compatta</option><option value="detail"<?= $detail ? ' selected' : '' ?>>Dettagliata</option></select>
                 <label for="pne-history-status">Stato</label>

@@ -2,7 +2,13 @@
 
 App PHP 8.4 ready per Aruba Linux, pensata per importare direttamente gli export Fineco (`.xls` e `.xlsx`) e visualizzare lo storico del portafoglio.
 
-La versione del codice è `2.12.2`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
+La versione del codice è `2.13.0`. Per l'attivazione facoltativa dell'API privata e del comando Windows, vedi [Fineco Importa senza browser](docs/fineco-importa-api.md).
+
+## Filtri per anno
+
+Negli storici il filtro parte dall’ultimo anno con dati. **Tutti gli anni** riapre l’archivio completo. Gli export seguono l’anno selezionato e includono tutte le pagine di quel periodo. In **Andamento** puoi combinare anno, categoria e titoli storici. Il filtro stato PNE riguarda la tabella di **Storico patrimonio**.
+
+In **Strumenti** la composizione usa l’ultimo snapshot dell’anno selezionato. In **Confronto** puoi scegliere due anni indipendenti. L’archivio AI usa l’anno di generazione del report. Dashboard e Conto mostrano i valori della rilevazione più recente nei riepiloghi e applicano l’anno ai grafici e alle tabelle storiche.
 
 Il PNE usa soltanto lo snapshot storico della data: sottrae il fido accordato incluso nei totali Fineco, non quello ancora disponibile. I calcoli non validati restano fuori da delta, grafici ed estremi PNE. Il netto rettificato precedente resta nei dettagli e negli export. Nessuna migrazione per la 2.11.0. Vedi [metodo e collaudo](docs/patrimonio-netto-economico-2.11.0.md).
 

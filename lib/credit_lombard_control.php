@@ -222,18 +222,16 @@ function credit_lombard_control_save(PDO $pdo, int $creditLineId, string $source
     return (int) $pdo->lastInsertId();
 }
 
-function credit_lombard_control_history(PDO $pdo, int $creditLineId, int $limit = 12): array
+function credit_lombard_control_history(PDO $pdo, int $creditLineId, ?int $limit = 12): array
 {
     if (!credit_lombard_control_schema_ready($pdo)) {
         return [];
     }
 
-    $limit = max(1, min(100, $limit));
     $statement = $pdo->prepare(
         'SELECT * FROM pf_credit_lombard_checks
          WHERE credit_line_id = :credit_line_id
-         ORDER BY check_date DESC, id DESC
-         LIMIT ' . $limit
+         ORDER BY check_date DESC, id DESC' . ($limit === null ? '' : ' LIMIT ' . max(1, min(100, $limit)))
     );
     $statement->execute([':credit_line_id' => $creditLineId]);
     return $statement->fetchAll();

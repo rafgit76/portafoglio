@@ -1256,16 +1256,16 @@ function account_tracker_pending_transfers(PDO $pdo): array
     )->fetchAll();
 }
 
-function account_tracker_confirmed_transfers(PDO $pdo, int $limit = 12): array
+function account_tracker_confirmed_transfers(PDO $pdo, ?int $limit = 12): array
 {
     if (!account_tracker_schema_ready($pdo)) {
         return [];
     }
 
-    $limit = max(1, min(100, $limit));
     return $pdo->query(
         'SELECT t.*, a.name AS asset_name, a.isin, from_d.name AS source_dossier_name, to_d.name AS target_dossier_name,
-                source_s.snapshot_date AS source_snapshot_date, target_s.snapshot_date AS target_snapshot_date
+                source_s.snapshot_date AS source_snapshot_date, target_s.snapshot_date AS target_snapshot_date,
+                COALESCE(t.execution_date, target_s.snapshot_date) AS transfer_date
          FROM pf_internal_transfers t
          JOIN pf_assets a ON a.id = t.asset_id
          JOIN pf_dossiers from_d ON from_d.id = t.source_dossier_id
@@ -1273,8 +1273,8 @@ function account_tracker_confirmed_transfers(PDO $pdo, int $limit = 12): array
          JOIN pf_snapshots source_s ON source_s.id = t.source_snapshot_id
          JOIN pf_snapshots target_s ON target_s.id = t.target_snapshot_id
          WHERE t.status = "CONFIRMED"
-         ORDER BY COALESCE(t.effective_snapshot_date, target_s.snapshot_date) DESC, t.id DESC
-         LIMIT ' . $limit
+         ORDER BY COALESCE(t.effective_snapshot_date, target_s.snapshot_date) DESC, t.id DESC'
+        . ($limit === null ? '' : ' LIMIT ' . max(1, min(100, $limit)))
     )->fetchAll();
 }
 

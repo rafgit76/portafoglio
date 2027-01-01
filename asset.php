@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/account_tracker.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Dettaglio titolo';
 $pdo = db();
@@ -44,6 +45,10 @@ if (!$history) {
     set_flash('error', 'Nessuno storico disponibile per il titolo selezionato.');
     redirect('/assets.php');
 }
+
+$years = history_year_options(array_column($history, 'snapshot_date'));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$history = history_rows_for_year($history, 'snapshot_date', $year);
 
 $formatMoney = static fn(float $value): string => 'EUR ' . number_format($value, 2, ',', '.');
 $formatNumber = static fn(float $value, int $decimals = 2): string => number_format($value, $decimals, ',', '.');
@@ -215,13 +220,18 @@ include __DIR__ . '/partials/header.php';
             <p class="tiny-note"><?= e(implode(' - ', $identityBits)) ?></p>
         </div>
         <div class="asset-actions">
-            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/assets.php">Torna agli strumenti</a>
-            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php">Andamento</a>
+            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/assets.php?year=<?= e($year) ?>">Torna agli strumenti</a>
+            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php?year=<?= e($year) ?>">Andamento</a>
             <?php if ((string) ($asset['asset_type'] ?? '') === 'AZIONE'): ?>
                 <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/earnings.php?asset_id=<?= (int) $assetId ?>#nuova-trimestrale">Trimestrali</a>
             <?php endif; ?>
         </div>
     </div>
+    <form method="get" class="snapshot-page-size history-year-toolbar">
+        <input type="hidden" name="id" value="<?= $assetId ?>">
+        <?php history_year_select($years, $year); ?>
+        <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+    </form>
 </section>
 
 <section class="cards asset-kpi-grid">
@@ -344,7 +354,7 @@ include __DIR__ . '/partials/header.php';
         </tbody>
     </table>
     <div class="andamento-export-actions asset-export-actions">
-        <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/asset.php?id=<?= $assetId ?>&amp;export=xlsx">
+        <a class="btn export-btn export-btn-excel" href="<?= e(app_base_path()) ?>/asset.php?id=<?= $assetId ?>&amp;export=xlsx&amp;year=<?= e($year) ?>">
             <span class="export-file-icon" aria-hidden="true">XLS</span>
             <span>Esporta Excel</span>
         </a>

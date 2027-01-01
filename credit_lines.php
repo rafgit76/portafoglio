@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/history_year.php';
 require_once __DIR__ . '/lib/account_tracker.php';
 require_once __DIR__ . '/lib/credit_lombard_control.php';
 
@@ -196,14 +197,16 @@ $creditLombardLines = array_values(array_filter($lines, static fn(array $line): 
 $controlHistory = [];
 if ($controlSchemaReady) {
     foreach ($creditLombardLines as $creditLombardLine) {
-        foreach (credit_lombard_control_history($pdo, (int) $creditLombardLine['id']) as $check) {
+        foreach (credit_lombard_control_history($pdo, (int) $creditLombardLine['id'], null) as $check) {
             $check['credit_line_name'] = (string) $creditLombardLine['name'];
             $controlHistory[] = $check;
         }
     }
     usort($controlHistory, static fn(array $a, array $b): int => [$b['check_date'], $b['id']] <=> [$a['check_date'], $a['id']]);
-    $controlHistory = array_slice($controlHistory, 0, 12);
 }
+$controlYears = history_year_options(array_column($controlHistory, 'check_date'));
+$controlYear = history_selected_year($_GET['year'] ?? null, $controlYears);
+$controlHistory = history_rows_for_year($controlHistory, 'check_date', $controlYear);
 $editId = (int) ($_GET['edit'] ?? 0);
 $editing = null;
 foreach ($lines as $line) { if ((int) $line['id'] === $editId) { $editing = $line; break; } }
@@ -290,6 +293,12 @@ include __DIR__ . '/partials/header.php';
             <?php endforeach; ?>
         </div>
         <p class="tiny-note">Il file non viene conservato. Sono archiviati soltanto valori, provenienza ed esito del controllo; patrimonio e credito non vengono sommati.</p>
+        <?php if ($controlYears): ?>
+            <form method="get" action="<?= e(app_base_path()) ?>/credit_lines.php#lombard-control" class="snapshot-page-size history-year-toolbar">
+                <?php history_year_select($controlYears, $controlYear); ?>
+                <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+            </form>
+        <?php endif; ?>
         <?php if ($controlHistory): ?>
             <div class="table-wrap lombard-control-history"><table><thead><tr><th>Data</th><th>Rapporto</th><th>Dossier rilevato</th><th>Portafoglio file</th><th>Mercato importato</th><th>Rateo</th><th>Totale confrontato</th><th>Differenza</th><th>Conto tecnico</th><th>Esito</th></tr></thead><tbody>
             <?php foreach ($controlHistory as $check): $status = (string) $check['check_status']; ?>

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/history_year.php';
 require_once __DIR__ . '/lib/account_tracker.php';
 require_once __DIR__ . '/lib/credit_lombard_interest.php';
 
@@ -184,19 +185,33 @@ $metrics = account_tracker_patrimonial_metrics($pdo, $economicHistory);
 $latestPortfolio = $pdo->query('SELECT id, snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date DESC, id DESC LIMIT 1')->fetch();
 $dossierTotals = $latestPortfolio ? account_tracker_snapshot_dossier_totals($pdo, (int) $latestPortfolio['id']) : [];
 $pendingTransfers = account_tracker_pending_transfers($pdo);
-$confirmedTransfers = account_tracker_confirmed_transfers($pdo);
+$confirmedTransfers = account_tracker_confirmed_transfers($pdo, null);
+$lombardCollateralHistory = account_tracker_lombard_collateral_history($pdo);
+$accountYears = history_year_options(array_merge(
+    array_column($economicHistory, 'snapshot_date'),
+    array_column($confirmedTransfers, 'transfer_date'),
+    array_column(array_filter($lombardCollateralHistory, static fn(array $row): bool => $row['market'] !== null), 'snapshot_date')
+));
+$accountYear = history_selected_year($_GET['year'] ?? null, $accountYears);
+$fullEconomicHistory = $economicHistory;
+$economicHistory = history_rows_for_year($economicHistory, 'snapshot_date', $accountYear);
+$confirmedTransfers = history_rows_for_year($confirmedTransfers, 'transfer_date', $accountYear);
+$lombardCollateralHistory = history_rows_for_year($lombardCollateralHistory, 'snapshot_date', $accountYear);
 $creditLombardProfiles = account_tracker_credit_lombard_profiles($pdo);
 $activeLombardProfiles = array_values(array_filter($creditLombardProfiles, static fn(array $profile): bool => $profile['status_code'] === 'ACTIVE'));
 $lombardRates = [];
 $lombardMonitor = null;
+$lombardArchiveMonitor = null;
 $lombardError = null;
 $lombardSchemaReady = false;
 try {
     $lombardRates = $pdo->query('SELECT valid_from, tan, spread, overdraft_tan, credit_limit, benchmark, notes FROM pf_credit_lombard_rates ORDER BY valid_from ASC')->fetchAll();
     $lombardSchemaReady = true;
     if (count($activeLombardProfiles) === 1 && $activeLombardProfiles[0]['activation_date'] !== null) {
-        $snapshots = $pdo->query('SELECT snapshot_date, accounting_balance FROM pf_patrimonial_snapshots ORDER BY snapshot_date ASC, id ASC')->fetchAll();
-        $lombardMonitor = lombard_monitor($snapshots, $lombardRates, (string) $activeLombardProfiles[0]['activation_date']);
+        $activation = (string) $activeLombardProfiles[0]['activation_date'];
+        $start = $accountYear === 'all' ? $activation : max($activation, $accountYear . '-01-01');
+        $lombardMonitor = lombard_monitor($fullEconomicHistory, $lombardRates, $activation);
+        $lombardArchiveMonitor = $accountYear === 'all' ? $lombardMonitor : lombard_monitor($economicHistory, $lombardRates, $start);
     } else {
         $lombardError = 'Serve una sola linea Credit Lombard attiva con data di attivazione registrata.';
     }
@@ -213,6 +228,7 @@ try {
 }
 $lombardExport = $_GET['lombard_export'] ?? '';
 if (is_string($lombardExport) && in_array($lombardExport, ['xlsx', 'pdf'], true)) {
+    $lombardMonitor = $lombardArchiveMonitor;
     if ($lombardError !== null || empty($lombardMonitor['rows'])) {
         http_response_code(503);
         exit('Storico Credit Lombard non disponibile per l esportazione.');
@@ -275,10 +291,16 @@ include __DIR__ . '/partials/header.php';
         <div class="actions-inline">
             <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/dossiers.php">Dossier</a>
             <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/credit_lines.php">Gestione fidi</a>
-            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account_history.php">Andamento patrimonio</a>
+            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/account_history.php?year=<?= e($accountYear) ?>">Andamento patrimonio</a>
             <a class="btn" href="#patrimonial-snapshot">Aggiorna dati conto</a>
         </div>
     </div>
+    <?php if ($accountYears): ?>
+        <form method="get" class="snapshot-page-size history-year-toolbar">
+            <?php history_year_select($accountYears, $accountYear, 'year', 'Anno degli storici'); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+        </form>
+    <?php endif; ?>
 </section>
 
 <?php if ($latestPortfolio): ?>
@@ -363,7 +385,7 @@ include __DIR__ . '/partials/header.php';
     <?php endif; ?>
 </section>
 <section class="panel">
-    <div class="panel-head"><h2>Andamento di saldi e credito</h2><a class="btn-link" href="<?= e(app_base_path()) ?>/account_history.php">Storico patrimonio</a></div>
+    <div class="panel-head"><h2>Andamento di saldi e credito</h2><a class="btn-link" href="<?= e(app_base_path()) ?>/account_history.php?year=<?= e($accountYear) ?>">Storico patrimonio</a></div>
     <div class="split-chart-grid account-history-chart-grid">
     <?php
     foreach (['Saldo contabile' => ['accounting_balance', '#b6384c'], 'Saldo disponibile' => ['available_balance', '#246bad'], 'Liquidita economica netta' => ['net_liquidity', '#087a62'], 'Fido utilizzato' => ['credit_used', '#986e00']] as $label => [$field, $color]) {
@@ -374,7 +396,7 @@ include __DIR__ . '/partials/header.php';
     ?>
     </div>
 </section>
-<?php if (empty($lombardMonitor['rows'])): ?><script src="<?= e(app_base_path()) ?>/assets/vendor/chart.umd.min.js"></script><?php endif; ?>
+<?php if (empty($lombardArchiveMonitor['rows'])): ?><script src="<?= e(app_base_path()) ?>/assets/vendor/chart.umd.min.js"></script><?php endif; ?>
 <script src="<?= e(app_base_path()) ?>/assets/economic-patrimony.js?v=<?= e((string) filemtime(__DIR__ . '/assets/economic-patrimony.js')) ?>" defer></script>
 <?php endif; ?>
 
@@ -410,7 +432,6 @@ include __DIR__ . '/partials/header.php';
 
 <?php
 $lombardCollateral = account_tracker_lombard_collateral($pdo, $metrics['portfolio']['id'] ?? null);
-$lombardCollateralHistory = $economicHistory === [] ? [] : account_tracker_lombard_collateral_history($pdo);
 include __DIR__ . '/partials/credit_lombard_monitor.php';
 ?>
 

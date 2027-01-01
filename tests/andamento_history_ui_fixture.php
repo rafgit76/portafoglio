@@ -3,6 +3,7 @@ declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { exit(1); }
 require_once __DIR__ . '/../lib/andamento_extremes.php';
 require_once __DIR__ . '/../lib/andamento_quantity_history.php';
+require_once __DIR__ . '/../lib/history_year.php';
 function e(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function app_base_path(): string { return ''; }
 $columns = [
@@ -17,6 +18,11 @@ $orderedRows = [
 ];
 $assetExtremes = andamento_extremes($orderedRows, $columns);
 $quantityChanges = andamento_quantity_history($orderedRows, $columns);
+$years = history_year_options(array_column($orderedRows, 'snapshot_date'));
+$year = history_selected_year(null, $years);
+$selectedAssetType = 'all';
+$showFormerTitles = false;
+$andamentoFilterQuery = static fn(array $params): string => http_build_query($params + ['year' => $year]);
 $formatMoney = static fn(float $value): string => 'EUR ' . number_format($value, 2, ',', '.');
 $formatQuantity = static fn(float $value): string => rtrim(rtrim(number_format($value, 6, ',', '.'), '0'), ',');
 $mode = $argv[1] ?? 'extremes';

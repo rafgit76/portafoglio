@@ -21,7 +21,10 @@ if (!$snapshot) {
     redirect('/snapshots.php');
 }
 
-$snapshotPath = '/snapshot.php?id=' . $id;
+$returnYear = $_GET['year'] ?? substr($snapshot['snapshot_date'], 0, 4);
+$returnYear = is_string($returnYear) && preg_match('/^(?:all|[1-9][0-9]{3})$/D', $returnYear) ? $returnYear : 'all';
+$historyPath = '/snapshots.php?year=' . $returnYear;
+$snapshotPath = '/snapshot.php?id=' . $id . '&year=' . $returnYear;
 $snapshotUrl = app_base_path() . $snapshotPath;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_lombard_snapshot') {
     $token = $_POST['csrf_token'] ?? null;
@@ -42,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
             $message = 'Eliminate ' . $result['positions_removed'] . ' posizioni Credit Lombard del ' . $snapshot['snapshot_date'] . '.';
             set_flash('success', $message);
             if ($result['snapshot_removed']) {
-                redirect('/snapshots.php');
+                redirect($historyPath);
             }
         }
     } catch (Throwable $error) {
@@ -75,7 +78,7 @@ include __DIR__ . '/partials/header.php';
             <?php if ($lombardCount > 0): ?>
                 <a class="btn btn-secondary" href="<?= e($snapshotUrl) ?>&amp;delete_lombard=1#delete-lombard">Elimina Credit Lombard</a>
             <?php endif; ?>
-            <a class="btn" href="<?= e(app_base_path()) ?>/snapshots.php">Torna allo storico</a>
+            <a class="btn" href="<?= e(app_base_path() . $historyPath) ?>">Torna allo storico</a>
         </div>
     </div>
 

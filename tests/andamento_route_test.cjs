@@ -43,6 +43,15 @@ const filtered = render('filtered');
 assert(filtered.includes('BTP test'));
 assert(filtered.includes('+500'));
 assert(!filtered.includes('snapshot senza dato intermedio'));
+const latestYear = render('year-default');
+assert(latestYear.includes('2027-01-03') && !latestYear.includes('2026-11-17'));
+const priorYear = render('year-2026');
+assert(priorYear.includes('2026-11-17') && !priorYear.includes('2027-01-03'));
+const everyYear = render('year-all');
+assert(everyYear.includes('2026-11-17') && everyYear.includes('2027-01-03'));
+const januaryChanges = render('year-quantity');
+assert(januaryChanges.includes('2027-01-02') && januaryChanges.includes('2026-11-17') && januaryChanges.includes('+100'));
+assert(!januaryChanges.includes('+500'), 'le variazioni di un anno precedente restano fuori dalla tabella');
 const temporaryDir = fs.mkdtempSync(path.join(os.tmpdir(), 'andamento-xlsx-'));
 const xlsxPath = path.join(temporaryDir, 'andamento.xlsx');
 try {
@@ -57,6 +66,9 @@ try {
     assert.deepEqual(historicalCells.slice(0, 4), ['ETF test (ETX)', 'ETF uscito (ETS)', '2026-11-17', '2026-11-15']);
     assert(historicalCells[4].includes('Storico incluso'));
     assert.deepEqual(historicalCells.slice(5), [null, 8, 6], 'assenza recente e quantita passate conservate');
+    fs.writeFileSync(xlsxPath, execFileSync(php, ['-d', 'extension=pdo_sqlite', fixture, 'year-export']));
+    const annualCells = JSON.parse(execFileSync(php, ['-r', inspect, autoload, xlsxPath], { encoding: 'utf8' }));
+    assert.deepEqual(annualCells.slice(0, 4), ['ETF test (ETX)', null, '2027-01-03', null]);
 } finally {
     if (fs.existsSync(xlsxPath)) fs.unlinkSync(xlsxPath);
     fs.rmdirSync(temporaryDir);

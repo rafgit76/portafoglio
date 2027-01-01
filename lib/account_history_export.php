@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/account_tracker.php';
+require_once __DIR__ . '/history_year.php';
 
 function account_history_prepare(array $history): array
 {
@@ -97,10 +98,10 @@ function account_history_export_origin(array $row): string
     };
 }
 
-function account_history_export_model(array $history): array
+function account_history_export_model(array $history, string $year = 'all'): array
 {
     usort($history, static fn(array $a, array $b): int => [$a['snapshot_date'], $a['id'] ?? 0] <=> [$b['snapshot_date'], $b['id'] ?? 0]);
-    $history = account_history_prepare($history);
+    $history = history_rows_for_year(account_history_prepare($history), 'snapshot_date', $year);
     $fields = account_history_export_fields() + account_history_economic_fields();
     $stats = [];
     foreach ($fields as $field => $label) {

@@ -715,6 +715,22 @@ button:hover,
     border-radius: 8px;
 }
 
+.history-year-select {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+}
+
+.history-year-select select {
+    width: auto;
+}
+
+.history-year-toolbar {
+    flex-wrap: wrap;
+    margin: .65rem 0;
+}
+
 .snapshots-page-count {
     color: var(--muted);
     font-size: 0.84rem;

@@ -28,10 +28,14 @@ if (($argv[1] ?? '') !== 'empty') {
         ];
     }
 }
-$archiveStats = ['output_tokens' => 100];
+require_once __DIR__ . '/../lib/history_year.php';
+$archiveYears = history_year_options(array_column($reports, 'generated_at'));
+$archiveYear = history_selected_year(null, $archiveYears);
+$visibleReports = history_rows_for_year($reports, 'generated_at', $archiveYear);
+$visibleArchiveStats = ['output_tokens' => 100];
 $source = file_get_contents(__DIR__ . '/../ai_report.php');
 $heading = strpos($source, '<h2>Archivio report</h2>');
-$start = strrpos(substr($source, 0, $heading), '<section class="panel">');
+$start = strrpos(substr($source, 0, $heading), '<section class="panel" id="ai-archive">');
 $end = strpos($source, '<section class="panel ai-prompt-panel">', $heading);
 if ($start === false || $end === false) {
     throw new RuntimeException('Markup archivio non trovato.');

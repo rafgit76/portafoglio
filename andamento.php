@@ -2,13 +2,22 @@
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/andamento_data.php';
 require_once __DIR__ . '/lib/andamento_extremes.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Andamento';
 $pdo = db();
 $quantityMode = ($_GET['view'] ?? '') === 'quantity';
 $andamentoData = andamento_load_data($pdo, true);
-$columns = $andamentoData['columns'];
-$orderedRows = $andamentoData['rows'];
+$years = history_year_options(array_column($andamentoData['rows'], 'snapshot_date'));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$orderedRows = history_rows_for_year($andamentoData['rows'], 'snapshot_date', $year);
+$visibleAssetIds = [];
+foreach ($orderedRows as $row) {
+    foreach ($row['values'] as $assetId => $values) {
+        $visibleAssetIds[$assetId] = true;
+    }
+}
+$columns = array_values(array_filter($andamentoData['columns'], static fn(array $column): bool => isset($visibleAssetIds[(int) $column['id']])));
 $assetTypeOptions = [
     'all' => 'Tutti',
     'ETF' => 'ETF',
@@ -37,7 +46,7 @@ if (!$quantityMode) {
     }
 }
 $andamentoFilterQuery = static fn(array $params): string => http_build_query(
-    $params + ($showFormerTitles ? ['include_former' => '1'] : [])
+    $params + ($showFormerTitles ? ['include_former' => '1'] : []) + ['year' => $year]
 );
 
 $assetTypeOrder = [
@@ -79,7 +88,8 @@ $formatQuantity = static function (float $value): string {
 $formatMoney = static fn(float $value): string => 'EUR ' . number_format($value, 2, ',', '.');
 if ($quantityMode) {
     require_once __DIR__ . '/lib/andamento_quantity_history.php';
-    $quantityChanges = andamento_quantity_history($orderedRows, $columns);
+    // The first observation in January can still be compared with the last known quantity in December.
+    $quantityChanges = history_rows_for_year(andamento_quantity_history($andamentoData['rows'], $columns), 'date', $year);
     $pageTitle = 'Storico quantita';
     include __DIR__ . '/partials/header.php';
     include __DIR__ . '/partials/andamento_quantity_history.php';
@@ -119,7 +129,7 @@ if (($_GET['export'] ?? '') === 'xlsx') {
 
     $generatedAt = (new DateTimeImmutable('now'))->format('Y-m-d H:i');
     $sheet->setCellValue('A1', 'Andamento storico per titolo');
-    $sheet->setCellValue('A2', 'Generato il ' . $generatedAt . ' - Strumenti: ' . $assetTypeOptions[$selectedAssetType] . ' - Snapshot: ' . count($orderedRows) . ' - Titoli: ' . count($columns) . ' - ' . ($showFormerTitles ? 'Storico incluso' : 'Solo in portafoglio'));
+    $sheet->setCellValue('A2', 'Generato il ' . $generatedAt . ' - ' . ($year === 'all' ? 'Tutti gli anni' : $year) . ' - Strumenti: ' . $assetTypeOptions[$selectedAssetType] . ' - Snapshot: ' . count($orderedRows) . ' - Titoli: ' . count($columns) . ' - ' . ($showFormerTitles ? 'Storico incluso' : 'Solo in portafoglio'));
 
     $headerRow = 4;
     $metricRow = 5;
@@ -237,6 +247,7 @@ include __DIR__ . '/partials/header.php';
                     <input type="checkbox" name="include_former" value="1"<?= $showFormerTitles ? ' checked' : '' ?> onchange="this.form.requestSubmit()">
                     <span>Mostra anche i titoli non pi&ugrave; in portafoglio</span>
                 </label>
+                <?php history_year_select($years, $year); ?>
                 <button class="btn-secondary btn-sm" type="submit">Applica</button>
             </form>
             <?php if ($formerTitleCount > 0): ?>
@@ -244,7 +255,7 @@ include __DIR__ . '/partials/header.php';
             <?php endif; ?>
         </div>
         <div class="andamento-hero-actions"><span class="muted-small">Snapshot: <?= count($orderedRows) ?> | Titoli: <?= count($columns) ?> | Colonne dati: <?= count($columns) * 3 ?></span>
-            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php?view=quantity">Storico quantit&agrave;</a></div>
+            <a class="btn btn-secondary" href="<?= e(app_base_path()) ?>/andamento.php?<?= e($andamentoFilterQuery(['view' => 'quantity', 'asset_type' => $selectedAssetType])) ?>">Storico quantit&agrave;</a></div>
     </div>
     <div class="andamento-quick-filters">
         <p class="tiny-note">
@@ -309,7 +320,7 @@ include __DIR__ . '/partials/header.php';
                                 colspan="3"
                                 title="<?= e($column['label']) ?> - <?= e($column['asset_type']) ?>"
                             >
-                                <a class="andamento-heading-title andamento-heading-link<?= $column['asset_type'] === 'BTP' ? ' andamento-heading-bond' : '' ?>" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $column['id'] ?>"><?= e($column['short_label']) ?></a>
+                                <a class="andamento-heading-title andamento-heading-link<?= $column['asset_type'] === 'BTP' ? ' andamento-heading-bond' : '' ?>" href="<?= e(app_base_path()) ?>/asset.php?id=<?= (int) $column['id'] ?>&amp;year=<?= e($year) ?>"><?= e($column['short_label']) ?></a>
                             </th>
                         <?php endforeach; ?>
                     </tr>

@@ -2,6 +2,15 @@
 
 return [
     [
+        'version' => '2.13.0',
+        'date' => '2027-01-01',
+        'title' => 'Filtri per anno negli storici',
+        'changes' => [
+            'Snapshot, Andamento, Patrimonio, Conto, Credit Lombard, Strumenti, archivio AI e Changelog partono dall’ultimo anno con dati. Tutti gli anni riapre lo storico completo.',
+            'Confronto permette di scegliere un anno per ciascuno snapshot. Grafici ed esportazioni storiche seguono l’anno selezionato.',
+        ],
+    ],
+    [
         'version' => '2.12.2',
         'date' => '2026-12-21',
         'title' => 'Eliminazione di Credit Lombard e Patrimonio',

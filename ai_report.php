@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/lib/ai_report.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Centro AI';
 $error = null;
@@ -64,10 +65,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'delete_report') {
+            $archiveYear = history_selected_year($_GET['year'] ?? null, history_year_options(array_column($reports, 'generated_at')));
             $reportId = trim((string) ($_POST['report_id'] ?? ''));
             ai_report_archive_delete($reportId);
             set_flash('success', 'Report eliminato dall\'archivio AI.');
-            redirect('/ai_report.php');
+            redirect('/ai_report.php?year=' . $archiveYear . '#ai-archive');
         }
 
         if (!$apiConfigured) {
@@ -177,6 +179,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $archiveStats = ai_report_archive_stats($reports);
+$archiveYears = history_year_options(array_column($reports, 'generated_at'));
+$archiveYear = history_selected_year($_GET['year'] ?? null, $archiveYears);
+$visibleReports = history_rows_for_year($reports, 'generated_at', $archiveYear);
+$visibleArchiveStats = ai_report_archive_stats($visibleReports);
 $promptTemplate = ai_report_build_prompt(
     '[DATI STORICI INSERITI AUTOMATICAMENTE DALL\'APP]',
     '[FATTI NUMERICI VERIFICATI E FORMATTATI AUTOMATICAMENTE DA PHP]'
@@ -722,18 +728,24 @@ include __DIR__ . '/partials/header.php';
     </article>
 </section>
 
-<section class="panel">
+<section class="panel" id="ai-archive">
     <div class="panel-head">
         <div>
             <h2>Archivio report</h2>
             <p class="tiny-note">I report sono conservati sul server e non vengono inclusi nel repository Git o nelle cartelle FTP.</p>
         </div>
-        <?php if ($reports !== []): ?>
-            <span class="runtime-chip"><?= number_format((int) $archiveStats['output_tokens'], 0, ',', '.') ?> token risposta</span>
+        <?php if ($visibleReports !== []): ?>
+            <span class="runtime-chip"><?= number_format((int) $visibleArchiveStats['output_tokens'], 0, ',', '.') ?> token risposta</span>
         <?php endif; ?>
     </div>
 
-    <?php if ($reports === []): ?>
+    <?php if ($archiveYears): ?>
+        <form method="get" action="<?= e(app_base_path()) ?>/ai_report.php#ai-archive" class="snapshot-page-size history-year-toolbar">
+            <?php history_year_select($archiveYears, $archiveYear, 'year', 'Anno di generazione'); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+        </form>
+    <?php endif; ?>
+    <?php if ($visibleReports === []): ?>
         <div class="ai-empty-state">
             <strong>Nessun report archiviato</strong>
             <p>Il primo report comparira qui dopo una generazione esplicita.</p>
@@ -753,7 +765,7 @@ include __DIR__ . '/partials/header.php';
                 </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($reports as $report): ?>
+                <?php foreach ($visibleReports as $report): ?>
                     <?php
                     $usage = is_array($report['usage'] ?? null) ? $report['usage'] : [];
                     $generatedLabel = (string) ($report['generated_at'] ?? '-');

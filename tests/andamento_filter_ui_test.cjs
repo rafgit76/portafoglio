@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
                 await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `selettori-${width}.png`) });
             }
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=ETF'),
+                page.waitForURL('**/andamento.php?asset_type=ETF&year=2026'),
                 quickFilters.getByRole('link', { name: /^ETF/ }).click(),
             ]);
             assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'ETF');
@@ -71,7 +71,7 @@ const server = http.createServer((req, res) => {
                 await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `filtro-${width}.png`) });
             }
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=ETF&include_former=1'),
+                page.waitForURL('**/andamento.php?asset_type=ETF&include_former=1&year=2026'),
                 includeFormer.check(),
             ]);
             assert(await includeFormer.isChecked());
@@ -83,18 +83,18 @@ const server = http.createServer((req, res) => {
                 await page.screenshot({ path: path.join(process.env.ANDAMENTO_FILTER_SCREENSHOT_DIR, `storico-${width}.png`) });
             }
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=PAC&include_former=1'),
+                page.waitForURL('**/andamento.php?asset_type=PAC&include_former=1&year=2026'),
                 quickFilters.getByRole('link', { name: /^PAC/ }).click(),
             ]);
             assert.equal(await quickFilters.getByRole('link', { name: /^PAC/ }).getAttribute('aria-current'), 'true');
             assert((await page.locator('.andamento-extremes-table tbody').textContent()).includes('Fondo storico'));
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=PAC'),
+                page.waitForURL('**/andamento.php?asset_type=PAC&year=2026'),
                 includeFormer.uncheck(),
             ]);
             assert(await page.getByText("Nessun titolo della categoria selezionata in portafoglio nell'ultimo snapshot.", { exact: false }).isVisible());
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=BTP'),
+                page.waitForURL('**/andamento.php?asset_type=BTP&year=2026'),
                 page.locator('#andamentoAssetType').selectOption('BTP'),
             ]);
             assert.equal(await quickFilters.getByRole('link', { name: /^BTP/ }).getAttribute('aria-current'), 'true');
@@ -121,7 +121,7 @@ const server = http.createServer((req, res) => {
             assert(!(await quickFilters.isVisible()), 'selettori esclusi dalla stampa');
             await page.emulateMedia({ media: 'screen' });
             await Promise.all([
-                page.waitForURL('**/andamento.php?asset_type=AZIONE'),
+                page.waitForURL('**/andamento.php?asset_type=AZIONE&year=2026'),
                 quickFilters.getByRole('link', { name: /^Azioni/ }).click(),
             ]);
             assert.equal(await page.locator('#andamentoAssetType').inputValue(), 'AZIONE');
@@ -134,12 +134,12 @@ const server = http.createServer((req, res) => {
         await fallback.locator('#andamentoAssetType').selectOption('BTP');
         await fallback.locator('input[name="include_former"]').check();
         await Promise.all([
-            fallback.waitForURL('**/andamento.php?asset_type=BTP&include_former=1'),
+            fallback.waitForURL('**/andamento.php?asset_type=BTP&include_former=1&year=2026'),
             fallback.getByRole('button', { name: 'Applica' }).click(),
         ]);
         assert((await fallback.locator('.andamento-extremes-table tbody').textContent()).includes('BTP storico'));
         await Promise.all([
-            fallback.waitForURL('**/andamento.php?asset_type=ETF&include_former=1'),
+            fallback.waitForURL('**/andamento.php?asset_type=ETF&include_former=1&year=2026'),
             fallback.getByRole('navigation', { name: 'Filtri rapidi per strumento' }).getByRole('link', { name: /^ETF/ }).click(),
         ]);
         assert.equal(await fallback.locator('#andamentoAssetType').inputValue(), 'ETF');

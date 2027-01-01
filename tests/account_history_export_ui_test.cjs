@@ -84,8 +84,8 @@ const server = http.createServer((req, res) => {
             assert.equal(printCalls, 1, 'Print button works');
             await page.goto(`${url}?mode=header`);
             assert.equal(await page.locator('.export-btn').count(), 2);
-            assert.equal(await page.locator('.export-btn-excel').getAttribute('href'), '/account_history.php?export=xlsx');
-            assert.equal(await page.locator('.export-btn-pdf').getAttribute('href'), '/account_history.php?export=pdf');
+            assert.equal(await page.locator('.export-btn-excel').getAttribute('href'), '/account_history.php?export=xlsx&year=2025');
+            assert.equal(await page.locator('.export-btn-pdf').getAttribute('href'), '/account_history.php?export=pdf&year=2025');
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `Archive toolbar fits at ${width}`);
             await page.screenshot({ path: path.join(output, `${width}-archive-toolbar.png`), fullPage: true });
             await page.goto(`${url}?mode=header-empty`);

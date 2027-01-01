@@ -4,6 +4,8 @@ $pneMoney = static fn(?float $value): string => $value === null ? 'N/D' : 'EUR '
 $pneChanges = economic_patrimony_changes($economicHistory);
 $pnePeriods = ['week' => '1 sett.', 'month' => '1 mese', 'quarter' => '3 mesi', 'semester' => '6 mesi', 'ytd' => 'Da gennaio', 'all' => 'Tutto'];
 $pnePeriod = array_key_exists(is_string($_GET['pne_period'] ?? null) ? $_GET['pne_period'] : '', $pnePeriods) ? $_GET['pne_period'] : 'all';
+$pneYears = history_year_options(array_column($economicHistory, 'snapshot_date'));
+$pneYear = history_selected_year($_GET['pne_year'] ?? null, $pneYears);
 $economicDetail = $accountMetrics['economic'] ?? economic_patrimony_calculate([]);
 $pneNeedsReview = $pneSnapshot !== null && !$economicDetail['reliable'];
 $pneAssumesCredit = $economicDetail['credit_included'] === null && ($economicDetail['credit_agreed'] ?? -1) >= 0;
@@ -105,16 +107,24 @@ if ($pneNeedsReview) {
             <p class="tiny-note">Netto rettificato legacy: <?= e($pneMoney($accountMetrics['net_adjusted'])) ?>. Non e il PNE.</p>
         </details>
         <div class="pne-chart-heading"><h3>Andamento del patrimonio</h3><nav class="actions-inline" aria-label="Periodo PNE">
-            <?php foreach ($pnePeriods as $value => $label): ?><a class="btn-secondary btn-sm<?= $pnePeriod === $value ? ' pne-period-active' : '' ?>"<?= $pnePeriod === $value ? ' aria-current="true"' : '' ?> href="?<?= e(http_build_query(['period' => $period, 'pne_period' => $value])) ?>#pne"><?= e($label) ?></a><?php endforeach; ?>
+            <?php foreach ($pnePeriods as $value => $label): ?><a class="btn-secondary btn-sm<?= $pnePeriod === $value ? ' pne-period-active' : '' ?>"<?= $pnePeriod === $value ? ' aria-current="true"' : '' ?> href="?<?= e(http_build_query(['period' => $period, 'year' => $year, 'pne_period' => $value, 'pne_year' => $pneYear])) ?>#pne"><?= e($label) ?></a><?php endforeach; ?>
         </nav></div>
+        <form method="get" action="#pne" class="snapshot-page-size history-year-toolbar">
+            <input type="hidden" name="period" value="<?= e($period) ?>">
+            <input type="hidden" name="year" value="<?= e($year) ?>">
+            <input type="hidden" name="pne_period" value="<?= e($pnePeriod) ?>">
+            <?php history_year_select($pneYears, $pneYear, 'pne_year', 'Anno patrimonio'); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+        </form>
         <?php
-        $pneEnd = new DateTimeImmutable($pneSnapshot['snapshot_date']);
+        $pneHistory = history_rows_for_year($economicHistory, 'snapshot_date', $pneYear);
+        $pneEnd = new DateTimeImmutable($pneHistory[array_key_last($pneHistory)]['snapshot_date'] ?? $pneSnapshot['snapshot_date']);
         $pneStart = match ($pnePeriod) {
             'week' => $pneEnd->modify('-7 days'), 'month' => $pneEnd->modify('-30 days'),
             'quarter' => $pneEnd->modify('-3 months'), 'semester' => $pneEnd->modify('-6 months'),
             'ytd' => new DateTimeImmutable($pneEnd->format('Y-01-01')), default => null,
         };
-        $pneRows = $pneStart === null ? $economicHistory : array_values(array_filter($economicHistory, static fn(array $row): bool => $row['snapshot_date'] >= $pneStart->format('Y-m-d')));
+        $pneRows = $pneStart === null ? $pneHistory : array_values(array_filter($pneHistory, static fn(array $row): bool => $row['snapshot_date'] >= $pneStart->format('Y-m-d')));
         $pneValues = array_map(static fn(array $row): ?float => $row['economic']['pne'], $pneRows);
         $pneAvailable = array_filter($pneValues, static fn(?float $value): bool => $value !== null);
         $pneMarkers = $pneAvailable === [] ? [] : [array_search(min($pneAvailable), $pneAvailable, true), array_search(max($pneAvailable), $pneAvailable, true), array_key_last($pneAvailable)];

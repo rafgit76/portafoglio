@@ -244,7 +244,8 @@ try {
 $assert(str_contains($errorMessage, 'limite di token'), 'limite riconosciuto anche con testo vuoto');
 $assert(str_contains($errorMessage, '20000') && str_contains($errorMessage, 'ragionamento: low'), 'errore indica configurazione effettiva');
 $assert(str_contains($errorMessage, 'input 19879') && str_contains($errorMessage, 'risposta 2800') && str_contains($errorMessage, 'ragionamento 17200'), 'diagnostica separa i consumi');
-$assert(str_contains($errorMessage, '$ 0,08991') && str_contains($errorMessage, 'non incluso nell archivio'), 'costo tentativo fallito distinto dall archivio');
+$introductoryPrice = date('Y-m-d') < '2027-01-01';
+$assert(str_contains($errorMessage, $introductoryPrice ? '$ 0,08991' : '$ 0,17982') && str_contains($errorMessage, 'non incluso nell archivio'), 'costo tentativo fallito distinto dall archivio');
 $initial = $decode(19879, 3000, 9000, 'STOP');
 $second = $decode(22000, 2000, 18000, 'MAX_TOKENS');
 $errorMessage = '';
@@ -254,7 +255,7 @@ try {
     $errorMessage = $error->getMessage();
 }
 $assert(str_contains($errorMessage, 'tentativi: 2') && str_contains($errorMessage, 'input 41879'), 'limite al correttivo include entrambi i tentativi');
-$assert(str_contains($errorMessage, '$ 0,15141'), 'costo cumulativo dei due tentativi');
+$assert(str_contains($errorMessage, $introductoryPrice ? '$ 0,15141' : '$ 0,30282'), 'costo cumulativo dei due tentativi');
 $missingMetadata = $limited;
 unset($missingMetadata['decoded']['usageMetadata']);
 $errorMessage = '';

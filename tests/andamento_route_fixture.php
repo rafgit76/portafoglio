@@ -14,6 +14,10 @@ function db(): PDO
     $pdo->exec("INSERT INTO pf_snapshots VALUES (1,'2026-11-15'),(2,'2026-11-16'),(3,'2026-11-17')");
     $pdo->exec('INSERT INTO pf_snapshot_positions VALUES (1,1,4,40,4),(1,1,6,60,6),(1,2,1000,1000,0),(2,2,1500,1500,0),(3,1,12.5,125,12.5),(3,2,1500,1500,0),(3,3,7,350,25),(3,4,10,100,3),(3,5,10,100,4)');
     $pdo->exec('INSERT INTO pf_snapshot_positions VALUES (1,6,6,300,12),(2,6,8,400,15),(1,7,5,50,5),(3,7,0,0,0),(1,8,100,98,1),(2,9,12,120,2)');
+    if (str_starts_with($GLOBALS['mode'], 'year-')) {
+        $pdo->exec("INSERT INTO pf_snapshots VALUES (4,'2027-01-02'),(5,'2027-01-03')");
+        $pdo->exec('INSERT INTO pf_snapshot_positions VALUES (4,2,1600,1620,20),(4,3,7,365,40),(5,2,1600,1610,10),(5,3,8,420,48)');
+    }
     return $pdo;
 }
 $mode = $argv[1] ?? 'main';
@@ -26,11 +30,15 @@ $_GET = match ($mode) {
     'pac' => ['asset_type' => 'PAC'],
     'invalid' => ['asset_type' => 'sconosciuto'],
     'export-etf' => ['asset_type' => 'ETF', 'export' => 'xlsx'],
+    'year-2026' => ['year' => '2026'],
+    'year-all' => ['year' => 'all'],
+    'year-quantity' => ['year' => '2027', 'view' => 'quantity', 'asset' => '2'],
+    'year-export' => ['year' => '2027', 'asset_type' => 'ETF', 'export' => 'xlsx'],
     default => [],
 };
 if (($argv[2] ?? '') === 'former') { $_GET['include_former'] = '1'; }
 $root = dirname(__DIR__);
-if ($mode === 'export-etf') { require_once $root . '/vendor/autoload.php'; }
+if (($_GET['export'] ?? '') === 'xlsx') { require_once $root . '/vendor/autoload.php'; }
 $source = file_get_contents($root . '/andamento.php');
 if ($source === false) { throw new RuntimeException('Controller Andamento non disponibile.'); }
 // Execute the actual controller with only the production bootstrap and layout replaced by isolated fixtures.

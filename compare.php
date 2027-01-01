@@ -1,27 +1,28 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Confronto snapshot';
 $pdo = db();
 
 $snapshots = $pdo->query('SELECT id, snapshot_date, total_market_value, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date DESC, id DESC')->fetchAll();
 
-$selectedA = 0;
-$selectedB = 0;
-
-if (count($snapshots) > 0) {
-    $selectedA = (int) ($snapshots[0]['id'] ?? 0);
-}
-if (count($snapshots) > 1) {
-    $selectedB = (int) ($snapshots[1]['id'] ?? 0);
-}
-
-if (isset($_GET['snapshot_a'])) {
-    $selectedA = (int) $_GET['snapshot_a'];
-}
-if (isset($_GET['snapshot_b'])) {
-    $selectedB = (int) $_GET['snapshot_b'];
-}
+$years = history_year_options(array_column($snapshots, 'snapshot_date'));
+$byId = array_column($snapshots, null, 'id');
+$yearForSnapshot = static fn(array $snapshot): string => substr($snapshot['snapshot_date'], 0, 4);
+$requestedA = filter_var($_GET['snapshot_a'] ?? null, FILTER_VALIDATE_INT);
+$requestedB = filter_var($_GET['snapshot_b'] ?? null, FILTER_VALIDATE_INT);
+$defaultA = $byId[$requestedA] ?? $snapshots[0] ?? null;
+$defaultB = $byId[$requestedB] ?? $snapshots[1] ?? $defaultA;
+$yearA = history_selected_year($_GET['year_a'] ?? null, $years, $defaultA ? $yearForSnapshot($defaultA) : 'all');
+$yearB = history_selected_year($_GET['year_b'] ?? null, $years, $defaultB ? $yearForSnapshot($defaultB) : 'all');
+$snapshotsA = history_rows_for_year($snapshots, 'snapshot_date', $yearA);
+$snapshotsB = history_rows_for_year($snapshots, 'snapshot_date', $yearB);
+$idsA = array_map('intval', array_column($snapshotsA, 'id'));
+$idsB = array_map('intval', array_column($snapshotsB, 'id'));
+$selectedA = in_array($requestedA, $idsA, true) ? $requestedA : ($idsA[0] ?? 0);
+$otherB = array_values(array_diff($idsB, [$selectedA]));
+$selectedB = in_array($requestedB, $idsB, true) ? $requestedB : ($otherB[0] ?? $idsB[0] ?? 0);
 
 $onlyChanges = isset($_GET['only_changes']) && $_GET['only_changes'] === '1';
 $exportCsv = isset($_GET['export']) && $_GET['export'] === '1';
@@ -184,11 +185,21 @@ include __DIR__ . '/partials/header.php';
     <?php if (count($snapshots) < 2): ?>
         <p>Servono almeno 2 snapshot per fare il confronto.</p>
     <?php else: ?>
+        <form method="get" class="snapshot-page-size history-year-toolbar">
+            <?php history_year_select($years, $yearA, 'year_a', 'Anno snapshot A'); ?>
+            <?php history_year_select($years, $yearB, 'year_b', 'Anno snapshot B'); ?>
+            <input type="hidden" name="snapshot_a" value="<?= $selectedA ?>">
+            <input type="hidden" name="snapshot_b" value="<?= $selectedB ?>">
+            <?php if ($onlyChanges): ?><input type="hidden" name="only_changes" value="1"><?php endif; ?>
+            <button type="submit" class="btn-secondary btn-sm">Applica anni</button>
+        </form>
         <form method="get" class="form-grid compare-grid">
+            <input type="hidden" name="year_a" value="<?= e($yearA) ?>">
+            <input type="hidden" name="year_b" value="<?= e($yearB) ?>">
             <label>
                 Snapshot A (piu' recente)
                 <select name="snapshot_a" required>
-                    <?php foreach ($snapshots as $s): ?>
+                    <?php foreach ($snapshotsA as $s): ?>
                         <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === $selectedA ? 'selected' : '' ?>>
                             <?= e($s['snapshot_date']) ?> - Valore EUR <?= number_format((float) $s['total_market_value'], 2, ',', '.') ?>
                         </option>
@@ -199,7 +210,7 @@ include __DIR__ . '/partials/header.php';
             <label>
                 Snapshot B (confronto)
                 <select name="snapshot_b" required>
-                    <?php foreach ($snapshots as $s): ?>
+                    <?php foreach ($snapshotsB as $s): ?>
                         <option value="<?= (int) $s['id'] ?>" <?= (int) $s['id'] === $selectedB ? 'selected' : '' ?>>
                             <?= e($s['snapshot_date']) ?> - Valore EUR <?= number_format((float) $s['total_market_value'], 2, ',', '.') ?>
                         </option>

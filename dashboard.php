@@ -4,6 +4,7 @@ require_once __DIR__ . '/lib/fx.php';
 require_once __DIR__ . '/lib/news.php';
 require_once __DIR__ . '/lib/account_tracker.php';
 require_once __DIR__ . '/lib/diversification_project.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Dashboard';
 $pdo = db();
@@ -56,8 +57,11 @@ if ($last) {
     $stats['last_pnl'] = (float) $last['total_unrealized_pnl'];
 }
 
-$history = $pdo->query('SELECT id, snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date DESC LIMIT 12')->fetchAll();
-$allHistory = $pdo->query('SELECT snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date ASC')->fetchAll();
+$allHistory = $pdo->query('SELECT id, snapshot_date, total_market_value, total_cost_basis, total_unrealized_pnl FROM pf_snapshots ORDER BY snapshot_date ASC')->fetchAll();
+$years = history_year_options(array_column($allHistory, 'snapshot_date'));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$allHistory = history_rows_for_year($allHistory, 'snapshot_date', $year);
+$history = array_reverse(array_slice($allHistory, -12));
 $pnlExtremes = [
     'max' => null,
     'min' => null,
@@ -128,11 +132,15 @@ include __DIR__ . '/partials/economic_dashboard.php';
     <div class="panel-head">
         <h2>Andamento storico</h2>
         <form method="get" class="period-toolbar">
+            <input type="hidden" name="pne_year" value="<?= e($pneYear) ?>">
+            <input type="hidden" name="pne_period" value="<?= e($pnePeriod) ?>">
+            <?php history_year_select($years, $year); ?>
+            <button type="submit" name="period" value="<?= e($period) ?>" class="btn-secondary btn-sm">Filtra anno</button>
             <button class="period-btn <?= $period === '1d' ? 'active' : '' ?>" type="submit" name="period" value="1d">1 giorno</button>
             <button class="period-btn <?= $period === '1w' ? 'active' : '' ?>" type="submit" name="period" value="1w">1 settimana</button>
             <button class="period-btn <?= $period === '1m' ? 'active' : '' ?>" type="submit" name="period" value="1m">1 mese</button>
             <button class="period-btn <?= $period === 'ytd' ? 'active' : '' ?>" type="submit" name="period" value="ytd">YTD</button>
-            <button class="period-btn <?= $period === 'all' ? 'active' : '' ?>" type="submit" name="period" value="all">Tutto</button>
+            <button class="period-btn <?= $period === 'all' ? 'active' : '' ?>" type="submit" name="period" value="all">Intero periodo</button>
         </form>
     </div>
 
@@ -168,7 +176,7 @@ include __DIR__ . '/partials/economic_dashboard.php';
 <section class="panel">
     <div class="panel-head">
         <h2>Estremi P/L storico</h2>
-        <span class="tiny-note">Massimo e minimo P/L mai registrati negli snapshot</span>
+        <span class="tiny-note"><?= $year === 'all' ? 'Tutti gli snapshot' : 'Snapshot del ' . e($year) ?></span>
     </div>
 
     <div class="cards">
@@ -208,7 +216,7 @@ include __DIR__ . '/partials/economic_dashboard.php';
                     <td>EUR <?= number_format((float) $row['total_cost_basis'], 2, ',', '.') ?></td>
                     <td>EUR <?= number_format((float) $row['total_market_value'], 2, ',', '.') ?></td>
                     <td class="<?= (float) $row['total_unrealized_pnl'] >= 0 ? 'pos' : 'neg' ?>">EUR <?= number_format((float) $row['total_unrealized_pnl'], 2, ',', '.') ?></td>
-                    <td><a class="btn-link" href="<?= e(app_base_path()) ?>/snapshot.php?id=<?= (int) $row['id'] ?>">Apri</a></td>
+                    <td><a class="btn-link" href="<?= e(app_base_path()) ?>/snapshot.php?id=<?= (int) $row['id'] ?>&amp;year=<?= e($year) ?>">Apri</a></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>

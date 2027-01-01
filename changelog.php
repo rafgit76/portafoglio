@@ -1,11 +1,15 @@
 <?php
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/lib/history_year.php';
 
 $pageTitle = 'Changelog';
 $appVersion = (string) app_setting('app_version', '1.0.0');
 $changelogPath = __DIR__ . '/config/changelog.php';
 $releases = is_file($changelogPath) ? require $changelogPath : [];
 $releases = is_array($releases) ? $releases : [];
+$years = history_year_options(array_column($releases, 'date'));
+$year = history_selected_year($_GET['year'] ?? null, $years);
+$releases = history_rows_for_year($releases, 'date', $year);
 
 include __DIR__ . '/partials/header.php';
 ?>
@@ -21,6 +25,12 @@ include __DIR__ . '/partials/header.php';
 </section>
 
 <section class="panel changelog-panel">
+    <?php if ($years): ?>
+        <form method="get" class="snapshot-page-size history-year-toolbar">
+            <?php history_year_select($years, $year); ?>
+            <button type="submit" class="btn-secondary btn-sm">Filtra anno</button>
+        </form>
+    <?php endif; ?>
     <?php if (!$releases): ?>
         <p>Nessuna release registrata nel changelog.</p>
     <?php else: ?>
